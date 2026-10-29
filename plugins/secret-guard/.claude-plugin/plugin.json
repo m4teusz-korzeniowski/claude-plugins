@@ -1,0 +1,7 @@
+{
+  "name": "secret-guard",
+  "description": "Block git commit and git push run by the agent when the changes contain secrets such as tokens, keys or passwords",
+  "author": {
+    "name": "Mateusz Korzeniowski"
+  }
+}
