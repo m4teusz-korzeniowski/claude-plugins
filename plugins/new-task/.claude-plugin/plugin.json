@@ -1,0 +1,7 @@
+{
+  "name": "new-task",
+  "description": "Start a new task: check the working tree, update the default branch and create a task branch from it",
+  "author": {
+    "name": "Mateusz Korzeniowski"
+  }
+}
