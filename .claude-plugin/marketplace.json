@@ -1,0 +1,24 @@
+{
+  "name": "mk-tools",
+  "description": "Personal Claude Code plugins: skills, hooks and agents for everyday development work",
+  "owner": {
+    "name": "Mateusz Korzeniowski"
+  },
+  "plugins": [
+    {
+      "name": "new-task",
+      "source": "./plugins/new-task",
+      "description": "Start a new task: check the working tree, update the default branch and create a task branch from it"
+    },
+    {
+      "name": "commit",
+      "source": "./plugins/commit",
+      "description": "Review changes, run the relevant tests and split the work into sensible commits that follow the repository's conventions"
+    },
+    {
+      "name": "secret-guard",
+      "source": "./plugins/secret-guard",
+      "description": "Block git commit and git push run by the agent when the changes contain secrets such as tokens, keys or passwords"
+    }
+  ]
+}
