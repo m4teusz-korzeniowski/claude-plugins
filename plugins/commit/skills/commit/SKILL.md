@@ -29,6 +29,14 @@ Run `git rev-parse --show-toplevel` and `git branch --show-current`. Find the de
 default branch or another long-lived branch such as `main` or `develop`, warn the user and ask
 whether to commit here anyway.
 
+If the current branch was generated for an agent session (it starts with `claude/` or ends with a
+random suffix such as `-9579ae`) and has no upstream yet, propose a new name before committing.
+Learn the repository's branch convention from `git branch -a` and the branch names in recent
+subjects (for example `departures`, `real-time-parser`: short, kebab-case, no prefix) and name the
+branch after the task. Check the name with `git check-ref-format --branch <name>`, make sure it
+exists neither locally nor on `origin`, and after the user accepts it run `git branch -m <name>`.
+Never rename a branch that has already been pushed.
+
 ## 2. Review the changes
 
 Look at `git status --porcelain`, `git diff`, `git diff --cached` and the content of untracked
