@@ -2,6 +2,13 @@
 
 Claude Code plugin marketplace `mk-tools`. See README.md for what each plugin does.
 
+## What belongs here
+
+Only skills, hooks and agents that are useful in most repositories. Something specific to one
+project (how to start its database, its test commands, its conventions) goes into that project's
+`.claude/` or CLAUDE.md instead; a one-time setup guide goes nowhere. Skills read the repository's
+conventions at run time rather than hardcoding a project's names, tools or formats.
+
 ## Layout
 
 - `.claude-plugin/marketplace.json` lists every plugin in `plugins/`.
@@ -13,11 +20,9 @@ Claude Code plugin marketplace `mk-tools`. See README.md for what each plugin do
 
 ## Conventions
 
-- Skills, hooks and docs are written in English (`dev-env/ssh-signing` is the exception, kept in
-  Polish).
+- Skills, hooks and docs are written in English.
 - Skills the agent should use on its own have a description that says when to use them and no
-  `disable-model-invocation`. Keep `disable-model-invocation: true` for skills that change the
-  user's system setup.
+  `disable-model-invocation`.
 - No `version` in plugin manifests: every commit on `main` is a release.
 - Keep every text file LF (`.gitattributes` enforces it); `.sh` files break with CRLF.
 - Commit subjects: `<plugin or area>: <summary>`, imperative mood.

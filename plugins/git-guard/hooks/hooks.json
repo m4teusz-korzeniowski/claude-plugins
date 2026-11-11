@@ -1,17 +1,6 @@
 {
-  "description": "Guard the agent's git workflow: no AI attribution, no skipped hooks or signing, no commits or pushes to protected branches, no secrets; workflow rules as session context",
+  "description": "Block AI attribution, skipped hooks or signing, pushes to protected branches, force pushes and secrets in the agent's git work; ask before destructive commands and merges",
   "hooks": {
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/run.sh\" --soft git_guard.py session-start",
-            "timeout": 15
-          }
-        ]
-      }
-    ],
     "PreToolUse": [
       {
         "matcher": "Bash",
@@ -42,17 +31,6 @@
           {
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/run.sh\" git_guard.py mcp",
-            "timeout": 15
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/run.sh\" --soft git_guard.py stop",
             "timeout": 15
           }
         ]

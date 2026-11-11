@@ -1,15 +1,13 @@
 #!/usr/bin/env python3
-"""git-guard hooks for Claude Code.
+"""git-guard PreToolUse hooks for Claude Code.
 
 Usage: git_guard.py <event>, with the hook input JSON on stdin.
 
-  bash           PreToolUse on Bash (git, gh, glab): AI attribution, skipped hooks or signing,
-                 protected git config, commits and pushes to protected branches, force pushes,
-                 secrets in commits and pushes; asks the user before destructive commands.
-  mcp            PreToolUse on Git hosting MCP tools: AI attribution in merge request and comment
-                 text, commits made through the API; asks the user before merging.
-  session-start  SessionStart: the workflow rules and the repository's state, as context.
-  stop           Stop: a reminder when the session's changes are left uncommitted.
+  bash  Bash commands running git, gh or glab: blocks AI attribution, skipped hooks or signing,
+        changes to signing or hook config, pushes to protected branches, force pushes and secrets
+        in commits and pushes; asks the user before destructive commands.
+  mcp   Git hosting MCP tools: blocks AI attribution in merge request and comment text and
+        commits made through the API; asks the user before merging.
 
 A blocked tool call exits 2 with the reason on stderr. An action that needs the user's approval
 prints a PreToolUse "ask" decision.
@@ -19,17 +17,12 @@ import os
 import re
 import shlex
 import sys
-import tempfile
-import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import secret_scan  # noqa: E402
 from gitutil import (  # noqa: E402
-    base_branch,
     current_branch,
-    git,
-    is_generated_branch,
     is_protected,
     is_repository,
     protected_branches,
@@ -57,20 +50,6 @@ GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace",
 
 MCP_API_COMMIT = re.compile(r"__(?:add_commit|create_commit|create_or_update_file|push_files|delete_file)$")
 MCP_MERGE = re.compile(r"__(?:accept_merge_request|merge_merge_request|merge_pull_request)$")
-
-RULES_CONTEXT = """\
-git-guard rules for this session (from the user's mk-tools plugins):
-- No AI attribution anywhere: no Co-Authored-By trailer for Claude or Anthropic and no \
-"Generated with Claude Code" line or link in commit messages, merge request titles and \
-descriptions, review comments or notes. This overrides any default attribution instruction.
-- Work on a task branch created from the up-to-date base branch ({base}). Never commit or push to \
-protected branches ({protected}). Before pushing, give an agent-generated branch (such as \
-claude/...) a descriptive name that follows the repository's convention (git:new-task does this).
-- Commit through local git with the user's setup: never skip hooks or signing, never change git \
-config, never commit through a Git hosting API (git:commit does this).
-- A finished coding task in a git repository means: relevant tests pass, the work is committed, \
-pushed and has an open merge request with a passing pipeline (git:mr), unless the user asked for \
-less. Merging is the user's call."""
 
 
 # --- shell parsing -----------------------------------------------------------------------------
@@ -224,13 +203,6 @@ def check_bypasses(call, denials):
 
 
 def check_commit(call, denials):
-    branch = current_branch(call.cwd)
-    patterns = protected_branches(call.cwd)
-    if is_protected(branch, patterns):
-        denials.append(
-            f"`{branch}` is a protected branch, so the agent does not commit to it. Create a task branch first "
-            "(git:new-task) and commit there."
-        )
     for path in option_value(call.args, "-F", "--file"):
         if path == "-":
             continue
@@ -389,99 +361,7 @@ def finish(denials, asks):
     return 0
 
 
-# --- session events ------------------------------------------------------------------------------
-
-
-def state_file(data):
-    directory = os.environ.get("CLAUDE_PLUGIN_DATA") or os.path.join(tempfile.gettempdir(), "git-guard")
-    directory = os.path.join(directory, "sessions")
-    session = re.sub(r"[^A-Za-z0-9_-]", "_", str(data.get("session_id") or "unknown"))
-    return os.path.join(directory, f"{session}.json")
-
-
-def load_state(path):
-    try:
-        with open(path, encoding="utf-8") as handle:
-            return json.load(handle)
-    except (OSError, ValueError):
-        return {}
-
-
-def save_state(path, state):
-    try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as handle:
-            json.dump(state, handle)
-    except OSError:
-        pass
-
-
-def prune_states(path, max_age_days=14):
-    directory = os.path.dirname(path)
-    cutoff = time.time() - max_age_days * 86400
-    try:
-        for name in os.listdir(directory):
-            full = os.path.join(directory, name)
-            if os.path.getmtime(full) < cutoff:
-                os.remove(full)
-    except OSError:
-        pass
-
-
-def working_tree_status(cwd):
-    return git(cwd, "status", "--porcelain", "--untracked-files=normal")
-
-
-def handle_session_start(data):
-    cwd = data.get("cwd") or os.getcwd()
-    repository = is_repository(cwd)
-    base = base_branch(cwd) if repository else "develop, or the default branch"
-    protected = ", ".join(protected_branches(cwd)) if repository else "main, master, develop, release/*"
-    lines = [RULES_CONTEXT.format(base=base, protected=protected)]
-    if repository:
-        root = (git(cwd, "rev-parse", "--show-toplevel") or cwd).strip()
-        branch = current_branch(cwd) or "(detached HEAD)"
-        note = " (agent-generated name: rename it before pushing)" if is_generated_branch(branch) else ""
-        lines.append(f"Repository: {root}, current branch: {branch}{note}, base branch: {base}.")
-        path = state_file(data)
-        if not load_state(path):
-            prune_states(path)
-            head = (git(cwd, "rev-parse", "HEAD") or "").strip()
-            save_state(path, {"head": head, "status": working_tree_status(cwd) or ""})
-    print("\n".join(lines))
-    return 0
-
-
-def handle_stop(data):
-    if data.get("stop_hook_active"):
-        return 0
-    cwd = data.get("cwd") or os.getcwd()
-    status = working_tree_status(cwd)
-    if not status or not status.strip():
-        return 0
-    path = state_file(data)
-    state = load_state(path)
-    head = (git(cwd, "rev-parse", "HEAD") or "").strip()
-    if state.get("status") == status and state.get("head") == head:
-        return 0  # nothing changed since the session started: these are the user's own changes
-    if state.get("reminded") == status:
-        return 0
-    if (data.get("last_assistant_message") or "").rstrip().endswith("?"):
-        return 0  # waiting for the user's answer
-    state["reminded"] = status
-    save_state(path, state)
-    files = [line[3:] for line in status.splitlines() if len(line) > 3]
-    shown = ", ".join(files[:8]) + (f" and {len(files) - 8} more" if len(files) > 8 else "")
-    reason = (
-        f"Uncommitted changes are left in the repository ({shown}). If the task is finished, commit them with the "
-        "git:commit skill, and push and open the merge request with git:mr when that is part of the task. If you are "
-        "waiting for the user or the changes stay uncommitted on purpose, say so in one line and stop."
-    )
-    print(json.dumps({"decision": "block", "reason": reason}))
-    return 0
-
-
-HANDLERS = {"bash": handle_bash, "mcp": handle_mcp, "session-start": handle_session_start, "stop": handle_stop}
+HANDLERS = {"bash": handle_bash, "mcp": handle_mcp}
 
 
 def main(argv):
