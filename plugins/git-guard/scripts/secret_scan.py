@@ -1,14 +1,11 @@
-#!/usr/bin/env python3
-"""PreToolUse hook: blocks `git commit` / `git push` run by the agent when the changes contain secrets.
+"""Finds secrets in the changes a `git commit` or `git push` would send.
 
-Reads the hook input JSON from stdin. Exits 0 to let the command run, or 2 with the findings on
-stderr to block it. A line can be allowed explicitly with a `secret-guard:allow` comment.
+Used by git_guard.py. A line can be allowed explicitly with a `secret-guard:allow` comment.
 """
-import json
+import os
 import re
-import shlex
-import subprocess
-import sys
+
+from gitutil import git
 
 ALLOW_MARKER = "secret-guard:allow"
 MAX_FILE_BYTES = 1_000_000
@@ -36,44 +33,6 @@ SECRET_FILE_NAMES = re.compile(r"(?:^|/)(?:\.env(?:\.[\w.-]+)?|id_(?:rsa|ecdsa|e
 SAFE_ENV_FILES = re.compile(r"\.env\.(?:example|sample|template)$")
 
 
-def git(cwd, *args):
-    result = subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True, errors="replace")
-    return result.stdout if result.returncode == 0 else None
-
-
-def git_actions(command):
-    """Returns (directory, action) for each `git commit` / `git push` in the command."""
-    actions = []
-    directory = None
-    for segment in re.split(r"&&|\|\||;|\|", command):
-        try:
-            words = shlex.split(segment)
-        except ValueError:
-            words = segment.split()
-        while words and re.match(r"^\w+=", words[0]):
-            words = words[1:]
-        if not words:
-            continue
-        if words[0] == "cd" and len(words) > 1:
-            directory = words[1]
-            continue
-        if words[0] != "git":
-            continue
-        target = directory
-        offset = 1
-        while offset < len(words) and words[offset].startswith("-"):
-            if words[offset] == "-C" and offset + 1 < len(words):
-                target = words[offset + 1]
-                offset += 2
-            elif words[offset] == "-c":
-                offset += 2
-            else:
-                offset += 1
-        if offset < len(words) and words[offset] in ("commit", "push"):
-            actions.append((target, words[offset]))
-    return actions
-
-
 def added_lines_from_diff(diff):
     """Yields (file, line_number, text) for every added line of a unified diff."""
     current_file = None
@@ -94,7 +53,10 @@ def added_lines_from_diff(diff):
 
 
 def pending_changes(cwd):
-    """Everything a commit might include: staged, unstaged tracked and untracked files."""
+    """Everything a commit might include: staged, unstaged tracked and untracked files.
+
+    The hook runs before the command, so a `git add x && git commit` has not staged anything yet.
+    """
     diff = (git(cwd, "diff", "--cached", "-U0", "--no-color") or "") + (git(cwd, "diff", "-U0", "--no-color") or "")
     lines = list(added_lines_from_diff(diff))
     files = {file for file, _, _ in lines}
@@ -103,7 +65,7 @@ def pending_changes(cwd):
     for file in untracked:
         files.add(file)
         try:
-            with open(f"{root}/{file}", "rb") as handle:
+            with open(os.path.join(root, file), "rb") as handle:
                 content = handle.read(MAX_FILE_BYTES + 1)
         except OSError:
             continue
@@ -115,7 +77,7 @@ def pending_changes(cwd):
 
 
 def unpushed_changes(cwd):
-    """Changes in commits that a push would send."""
+    """Changes in commits that a push of the current branch would send."""
     for base_ref in ("@{upstream}", "origin/HEAD"):
         base = git(cwd, "merge-base", base_ref, "HEAD")
         if base:
@@ -149,32 +111,9 @@ def scan(files, lines):
     return findings
 
 
-def main():
-    try:
-        hook_input = json.load(sys.stdin)
-    except json.JSONDecodeError:
-        return 0
-    command = hook_input.get("tool_input", {}).get("command", "")
-    session_cwd = hook_input.get("cwd") or "."
-    findings = []
-    for directory, action in git_actions(command):
-        cwd = session_cwd if directory is None else (directory if directory.startswith("/") else f"{session_cwd}/{directory}")
-        if git(cwd, "rev-parse", "--git-dir") is None:
-            continue
-        files, lines = pending_changes(cwd) if action == "commit" else unpushed_changes(cwd)
-        findings.extend(f"[{action}] {finding}" for finding in scan(files, lines))
-    if not findings:
-        return 0
-    print("secret-guard blocked this command: possible secrets in the changes.", file=sys.stderr)
-    for finding in dict.fromkeys(findings):
-        print(f"  - {finding}", file=sys.stderr)
-    print(
-        "Move the value to an environment variable or an ignored local file, or, if it is not a secret, "
-        f"add a `{ALLOW_MARKER}` comment on that line. Tell the user what was found.",
-        file=sys.stderr,
-    )
-    return 2
+def scan_commit(cwd):
+    return scan(*pending_changes(cwd))
 
 
-if __name__ == "__main__":
-    sys.exit(main())
+def scan_push(cwd):
+    return scan(*unpushed_changes(cwd))

@@ -1,24 +1,24 @@
 {
   "name": "mk-tools",
-  "description": "Personal Claude Code plugins: skills, hooks and agents for everyday development work",
+  "description": "Personal Claude Code plugins for an agentic development workflow: git and GitLab skills, guard hooks and local environment helpers",
   "owner": {
     "name": "Mateusz Korzeniowski"
   },
   "plugins": [
     {
-      "name": "new-task",
-      "source": "./plugins/new-task",
-      "description": "Start a new task: check the working tree, update the default branch and create a task branch from it"
+      "name": "git",
+      "source": "./plugins/git",
+      "description": "Git and GitLab workflow skills the agent uses on its own: start a task branch, split the work into tested commits, open a merge request and drive its pipeline, address review comments"
     },
     {
-      "name": "commit",
-      "source": "./plugins/commit",
-      "description": "Review changes, run the relevant tests and split the work into sensible commits that follow the repository's conventions"
+      "name": "git-guard",
+      "source": "./plugins/git-guard",
+      "description": "Hooks that keep an autonomous agent's git work safe: no AI attribution, no skipped hooks or signing, no commits or pushes to protected branches, no secrets"
     },
     {
-      "name": "secret-guard",
-      "source": "./plugins/secret-guard",
-      "description": "Block git commit and git push run by the agent when the changes contain secrets such as tokens, keys or passwords"
+      "name": "dev-env",
+      "source": "./plugins/dev-env",
+      "description": "Local development environment helpers: a per-project Postgres container and a guided setup of SSH commit signing"
     }
   ]
 }
