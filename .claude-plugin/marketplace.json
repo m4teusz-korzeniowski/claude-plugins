@@ -14,6 +14,11 @@
       "name": "git-guard",
       "source": "./plugins/git-guard",
       "description": "Hooks that keep an autonomous agent's git work safe: no AI attribution, no skipped hooks or signing, no commits or pushes to protected branches, no secrets"
+    },
+    {
+      "name": "dev-env",
+      "source": "./plugins/dev-env",
+      "description": "Local development environment helpers: a per-project Postgres container and a guided setup of SSH commit signing"
     }
   ]
 }
