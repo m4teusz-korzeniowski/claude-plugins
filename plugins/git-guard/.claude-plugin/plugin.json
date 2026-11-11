@@ -1,6 +1,6 @@
 {
   "name": "git-guard",
-  "description": "Hooks that keep an autonomous agent's git work safe: no AI attribution in commits or merge requests, no skipped hooks or signing, no commits or pushes to protected branches, no secrets, and the workflow rules as session context",
+  "description": "PreToolUse hooks that keep an agent's git work safe in any repository: no AI attribution in commits or merge requests, no skipped hooks or signing, no pushes to protected branches or force pushes, no secrets",
   "author": {
     "name": "Mateusz Korzeniowski"
   },

@@ -5,8 +5,6 @@ import re
 import subprocess
 
 DEFAULT_PROTECTED_BRANCHES = ("main", "master", "develop", "release/*")
-# Agent session branches: `claude/<name>` or a name ending with a random suffix such as `-9579ae`.
-GENERATED_BRANCH = re.compile(r"^claude/|-[0-9a-f]{6}$")
 
 
 def git(cwd, *args):
@@ -45,21 +43,8 @@ def upstream_branch(cwd):
     return upstream.split("/", 1)[1] if "/" in upstream else ""
 
 
-def base_branch(cwd):
-    """The branch new work starts from: develop when origin has it, otherwise the default branch."""
-    if git(cwd, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/develop") is not None:
-        return "develop"
-    head = (git(cwd, "symbolic-ref", "--short", "refs/remotes/origin/HEAD") or "").strip()
-    if head.startswith("origin/"):
-        return head[len("origin/"):]
-    for name in ("main", "master"):
-        if git(cwd, "rev-parse", "--verify", "--quiet", f"refs/heads/{name}") is not None:
-            return name
-    return "main"
-
-
 def protected_branches(cwd):
-    """Branch patterns the agent never commits or pushes to.
+    """Branch patterns the agent never pushes to.
 
     A repository can replace the defaults with `git config git-guard.protectedBranches "main stable/*"`.
     """
@@ -69,7 +54,3 @@ def protected_branches(cwd):
 
 def is_protected(branch, patterns):
     return bool(branch) and any(fnmatch.fnmatchcase(branch, pattern) for pattern in patterns)
-
-
-def is_generated_branch(branch):
-    return bool(GENERATED_BRANCH.search(branch))

@@ -181,8 +181,8 @@ class ProtectedBranchTest(BashTestCase):
 class OnProtectedBranchTest(BashTestCase):
     branch = "main"
 
-    def test_commit_on_main_is_blocked(self):
-        self.assertBlocked('git commit -m "x"', "protected branch")
+    def test_commit_on_main_is_allowed(self):
+        self.assertAllowed('git commit -m "x"')
 
     def test_bare_push_on_main_is_blocked(self):
         self.assertBlocked("git push", "protected branch `main`")
@@ -250,50 +250,6 @@ class McpTest(unittest.TestCase):
         code, stdout, _ = self.mcp("mcp__gitlab__accept_merge_request", {"iid": 1})
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(stdout)["hookSpecificOutput"]["permissionDecision"], "ask")
-
-
-class SessionTest(unittest.TestCase):
-    def setUp(self):
-        self.repo = make_repo("claude/funny-name-1a2b3c")
-        self.data_dir = tempfile.mkdtemp(prefix="git-guard-data-")
-        os.environ["CLAUDE_PLUGIN_DATA"] = self.data_dir
-        self.addCleanup(shutil.rmtree, self.repo, ignore_errors=True)
-        self.addCleanup(shutil.rmtree, self.data_dir, ignore_errors=True)
-        self.addCleanup(os.environ.pop, "CLAUDE_PLUGIN_DATA", None)
-        self.session = {"session_id": "abc", "cwd": self.repo}
-
-    def stop(self, **extra):
-        return call(git_guard.handle_stop, {**self.session, **extra})
-
-    def test_session_start_gives_rules_and_branch_state(self):
-        code, stdout, _ = call(git_guard.handle_session_start, self.session)
-        self.assertEqual(code, 0)
-        self.assertIn("No AI attribution anywhere", stdout)
-        self.assertIn("agent-generated name", stdout)
-        self.assertIn("base branch: main", stdout)
-
-    def test_stop_reminds_once_about_uncommitted_changes(self):
-        call(git_guard.handle_session_start, self.session)
-        self.assertEqual(self.stop()[1], "")
-        with open(os.path.join(self.repo, "new.txt"), "w") as handle:
-            handle.write("x\n")
-        output = json.loads(self.stop()[1])
-        self.assertEqual(output["decision"], "block")
-        self.assertIn("new.txt", output["reason"])
-        self.assertEqual(self.stop()[1], "", "the same state must not be reported twice")
-
-    def test_stop_ignores_the_users_own_changes(self):
-        with open(os.path.join(self.repo, "README.md"), "a") as handle:
-            handle.write("user edit\n")
-        call(git_guard.handle_session_start, self.session)
-        self.assertEqual(self.stop()[1], "")
-
-    def test_stop_stays_quiet_when_waiting_for_the_user(self):
-        call(git_guard.handle_session_start, self.session)
-        with open(os.path.join(self.repo, "new.txt"), "w") as handle:
-            handle.write("x\n")
-        self.assertEqual(self.stop(last_assistant_message="Which option do you prefer?")[1], "")
-        self.assertEqual(self.stop(stop_hook_active=True)[1], "")
 
 
 @unittest.skipIf(shutil.which("sh") is None, "sh is not available")
