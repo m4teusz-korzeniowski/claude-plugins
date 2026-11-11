@@ -1,14 +1,14 @@
 ---
 name: commit
-description: Review the current changes, run the tests relevant to them and split the work into sensible commits that follow the repository's message convention. Run manually as /commit:commit [extra instructions].
-disable-model-invocation: true
+description: Turn finished work in a git repository into a series of sensible, tested commits that follow the repository's message convention. Use whenever a coding task (or a logical part of it) is done and the changes should be committed, before pushing or opening a merge request, or when the user asks to commit. Also available as /git:commit [extra instructions].
 argument-hint: "[extra instructions]"
 ---
 
-Turn the finished work in the current checkout into a series of sensible commits. Talk to the user
-in their language.
+Turn the finished work in the current checkout into a series of sensible commits. Work on your own:
+don't wait for approval of the commit plan unless the user asked to review it. Talk to the user in
+their language.
 
-Extra instructions from the user: $ARGUMENTS
+Extra instructions from the user (may be empty): $ARGUMENTS
 
 ## Rules
 
@@ -17,37 +17,32 @@ Extra instructions from the user: $ARGUMENTS
   skips git hooks), never use `-c` overrides, and never change git config: commit signing (the user
   signs with an SSH key), git hooks and the rest of the user's git setup must apply exactly as when
   they commit by hand.
-- No `Co-Authored-By` or any other attribution trailer in commit messages.
-- Don't push unless the user asks.
-- If a commit fails (signing, a git hook, anything else), stop and report the error. Don't retry
-  with different flags.
+- No `Co-Authored-By` or any other attribution trailer, and no mention of AI tools, in commit
+  messages.
+- Don't push: git:mr does that.
+- If a commit fails because of signing, stop and report the error; the user has to fix their setup.
+  If a git hook rejects the commit, fix what it reports and try again; never work around the hook.
 
 ## 1. Where we are
 
-Run `git rev-parse --show-toplevel` and `git branch --show-current`. Find the default branch with
-`git symbolic-ref --short refs/remotes/origin/HEAD` (strip `origin/`). If the current branch is the
-default branch or another long-lived branch such as `main` or `develop`, warn the user and ask
-whether to commit here anyway.
-
-If the current branch was generated for an agent session (it starts with `claude/` or ends with a
-random suffix such as `-9579ae`) and has no upstream yet, propose a new name before committing.
-Learn the repository's branch convention from `git branch -a` and the branch names in recent
-subjects (for example `departures`, `real-time-parser`: short, kebab-case, no prefix) and name the
-branch after the task. Check the name with `git check-ref-format --branch <name>`, make sure it
-exists neither locally nor on `origin`, and after the user accepts it run `git branch -m <name>`.
-Never rename a branch that has already been pushed.
+Run `git rev-parse --show-toplevel` and `git branch --show-current`. Never commit to a protected
+branch (`main`, `master`, `develop`, `release/*`): run the git:new-task skill first, which moves the
+changes to a task branch. If the current branch is agent-generated (starts with `claude/` or ends
+with a random suffix such as `-9579ae`) and has no upstream yet, rename it with git:new-task's
+naming rules before committing. Never rename a branch that has already been pushed.
 
 ## 2. Review the changes
 
 Look at `git status --porcelain`, `git diff`, `git diff --cached` and the content of untracked
 files. If something is already staged, treat the staged set as part of the plan rather than
-committing it blindly.
+committing it blindly. Leave out files that clearly don't belong to the task (local scratch files,
+build output that should be ignored) and mention them in the summary.
 
 ## 3. Learn the message convention
 
 Read `git log -30 --format='%s%n%b'` and mirror what the repository already does: subject format
 (for example `<branch> | <module>: <summary>`), language, tense, length, whether there is a body.
-If the history is empty or inconsistent, propose a format and ask.
+If the history is empty or inconsistent, use `<area>: <summary>` in English, imperative mood.
 
 ## 4. Run the relevant tests
 
@@ -64,7 +59,11 @@ Scope the run to what changed:
   or when the mapping isn't clear.
 
 Run the tests once, on the complete set of changes, before committing anything. If the project has
-no tests, say so and continue. If tests fail, stop: show the failures and don't commit.
+no tests, say so and continue.
+
+If tests fail because of the changes, fix them and run the tests again, up to three rounds. If they
+still fail, or the failure has nothing to do with the changes (a broken test on the base branch, a
+missing local service), stop: report the failures and don't commit.
 
 ## 5. Plan the commits
 
@@ -76,12 +75,11 @@ previous:
 - tests in the same commit as the code they test,
 - one logical change per commit, not one file per commit.
 
-The split works at file level. If one file holds changes that belong to two different commits (for
-example a class created for one feature and extended for another), say so and propose which commit
-the whole file goes to.
+The split works at file level. If one file holds changes that belong to two different commits, put
+the whole file in the commit it matters most to.
 
-Show the plan as a numbered list: for each commit the message and its files. Wait for the user to
-accept or adjust it.
+Show the plan briefly (message and files per commit) and go on. Wait for the user only if they asked
+to review the plan.
 
 ## 6. Commit
 

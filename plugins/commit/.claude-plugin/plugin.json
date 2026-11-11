@@ -1,7 +1,0 @@
-{
-  "name": "commit",
-  "description": "Review changes, run the relevant tests and split the work into sensible commits that follow the repository's conventions",
-  "author": {
-    "name": "Mateusz Korzeniowski"
-  }
-}
