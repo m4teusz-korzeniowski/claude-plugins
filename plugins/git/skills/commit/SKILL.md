@@ -14,9 +14,8 @@ Extra instructions from the user (may be empty): $ARGUMENTS
 
 - Use plain `git add <paths>` and `git commit -m "<message>"`. Never pass flags that skip signing
   or hooks (`--no-gpg-sign` turns off any signing, SSH included, despite its name; `--no-verify`
-  skips git hooks), never use `-c` overrides, and never change git config: commit signing (the user
-  signs with an SSH key), git hooks and the rest of the user's git setup must apply exactly as when
-  they commit by hand.
+  skips git hooks), never use `-c` overrides, and never change git config: commit signing, git hooks
+  and the rest of the user's git setup must apply exactly as when they commit by hand.
 - No `Co-Authored-By` or any other attribution trailer, and no mention of AI tools, in commit
   messages.
 - Don't push: git:mr does that.
@@ -25,11 +24,14 @@ Extra instructions from the user (may be empty): $ARGUMENTS
 
 ## 1. Where we are
 
-Run `git rev-parse --show-toplevel` and `git branch --show-current`. Never commit to a protected
-branch (`main`, `master`, `develop`, `release/*`): run the git:new-task skill first, which moves the
-changes to a task branch. If the current branch is agent-generated (starts with `claude/` or ends
-with a random suffix such as `-9579ae`) and has no upstream yet, rename it with git:new-task's
-naming rules before committing. Never rename a branch that has already been pushed.
+Run `git rev-parse --show-toplevel` and `git branch --show-current`.
+
+- On a long-lived branch (`main`, `master`, `develop`, `release/*`), commit there only if the user
+  asked for it or the repository clearly works that way (recent history is direct commits rather
+  than merges). Otherwise run the git:new-task skill first, which moves the changes to a task branch.
+- If the current branch is agent-generated (a tool prefix such as `claude/` or `wip/` with a random
+  name, or a random suffix such as `-9579ae`) and has no upstream yet, rename it with git:new-task's
+  naming rules before committing. Never rename a branch that has already been pushed.
 
 ## 2. Review the changes
 
@@ -41,22 +43,22 @@ build output that should be ignored) and mention them in the summary.
 ## 3. Learn the message convention
 
 Read `git log -30 --format='%s%n%b'` and mirror what the repository already does: subject format
-(for example `<branch> | <module>: <summary>`), language, tense, length, whether there is a body.
+(Conventional Commits such as `feat(api): ...`, an area prefix, a ticket number, the branch name),
+language, tense, length, whether there is a body.
 If the history is empty or inconsistent, use `<area>: <summary>` in English, imperative mood.
 
 ## 4. Run the relevant tests
 
 Find how the project runs tests: the project's CLAUDE.md or README first, then the build files
-(`build.gradle.kts` / `settings.gradle.kts`, `pom.xml`, `package.json`, `Makefile`, `pyproject.toml`
-and similar).
+(Gradle, Maven, `package.json`, `Makefile`, `pyproject.toml`, `go.mod`, `Cargo.toml` and similar)
+and the CI configuration.
 
 Scope the run to what changed:
 
-- Map changed files to the modules or packages that contain them and run only those modules' tests,
-  for example `./gradlew :service:test :infrastructure:test`.
-- Run the full suite instead when the change touches shared build configuration (root build files,
-  version catalog, CI config) or a module that many others depend on (such as `common` or `domain`),
-  or when the mapping isn't clear.
+- In a multi-module project, map changed files to the modules or packages that contain them and run
+  only those modules' tests.
+- Run the full suite instead when the change touches shared build or CI configuration or a module
+  that many others depend on, or when the mapping isn't clear.
 
 Run the tests once, on the complete set of changes, before committing anything. If the project has
 no tests, say so and continue.

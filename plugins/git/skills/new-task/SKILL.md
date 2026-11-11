@@ -1,6 +1,6 @@
 ---
 name: new-task
-description: Start a coding task in a git repository on a properly named task branch based on the up-to-date base branch (develop when it exists, otherwise the default branch). Use before making the first change for a new task, when the session runs on the default branch or on an agent-generated branch such as claude/..., or when the user asks to start a new task or branch. Also available as /git:new-task [branch-name].
+description: Start a coding task in a git repository on a properly named task branch based on the up-to-date base branch (develop when it exists, otherwise the default branch). Use before making the first change for a new task, when the session runs on the default branch or on a branch the agent session generated (such as claude/... or wip/... with a random name), or when the user asks to start a new task or branch. Also available as /git:new-task [branch-name].
 argument-hint: "[branch-name]"
 ---
 
@@ -25,14 +25,18 @@ worktree, so never switch to it here: work with `origin/<base>` instead.
 
 ## 2. Already on a task branch?
 
-If the current branch is neither protected (`main`, `master`, `develop`, `release/*`) nor
-agent-generated (starts with `claude/`, or ends with a random suffix such as `-9579ae`), the task
+A branch is **agent-generated** when the agent session named it rather than someone naming it for
+the task: a tool prefix such as `claude/` or `wip/` followed by a random name (`claude/loving-goldstine`),
+or a name ending in a random suffix such as `-9579ae`.
+
+If the current branch is neither long-lived (`main`, `master`, `develop`, `release/*`) nor
+agent-generated, the task
 probably continues work that already started. Keep it, say so in one line and stop, unless the user
 asked for a new branch.
 
 ## 3. Uncommitted changes
 
-If `git status --porcelain` printed anything on a protected branch, these are most likely the
+If `git status --porcelain` printed anything on a long-lived branch, these are most likely the
 user's own changes. Ask once whether to move them to the new task branch (they come along with
 `git switch -c`), stash them (`git stash push -u -m "new-task: <branch> <date>"`) or stop. Never
 discard them.
