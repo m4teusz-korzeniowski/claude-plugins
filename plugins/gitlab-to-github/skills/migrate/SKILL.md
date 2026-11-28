@@ -101,17 +101,26 @@ namespace to the personal account, a group to the organization with the same or 
 "create an organization first" when there is none: organizations can only be created on
 github.com), where missing clones go, and one line naming the rest of what is on GitLab
 ("also on GitLab: ...") without mapping it. When the scope holds several projects and nothing has
-been migrated yet, suggest the smallest one with a local clone as the pilot. If `gh` or `glab` is
-not logged in yet, say that the preflight comes next and will guide the setup. This is the only
+been migrated yet, suggest the smallest one with a local clone as the pilot. This is the only
 question before the plan; everything else is decided by the plan.
+
+**Before asking, run the preflight** (phase 1, step 2) on the clones already there, with `--owner`
+when the target is known. It is read-only and takes seconds. If it fails, the same message also
+shows its result and the setup: offer to start the setup as a separate session or task when the
+client can (with the filled-in prompt from the setup guide), and otherwise print the filled-in
+prompt in a code block to paste into a new session. The user can then do the setup while thinking
+about the mapping; the migration itself goes on only once the preflight passes.
 
 ## Phase 1 - Preflight and inventory (read-only)
 
 1. Clone the projects that have no local clone yet (as agreed in phase 0), and in each clone fetch
-   from the GitLab remote without touching local tags:
-   `git fetch --prune --no-tags <gitlab-remote> 'refs/heads/*:refs/remotes/<gitlab-remote>/*' 'refs/tags/*'`
-   (the tag objects land in the object store and `FETCH_HEAD` only).
-2. Run the preflight (P1-P4), deterministic and read-only:
+   from the GitLab remote without touching local tags. Branches:
+   `git fetch --prune --no-tags <gitlab-remote> 'refs/heads/*:refs/remotes/<gitlab-remote>/*'`.
+   Tags, only when `git ls-remote --tags <gitlab-remote>` lists any: fetch their objects by SHA,
+   `git fetch --no-tags <gitlab-remote> <tag-sha> ...` with the SHAs of the lines without `^{}`
+   (a pattern refspec needs a destination, and a destination would create local refs; by SHA the
+   objects land in the object store and `FETCH_HEAD` only).
+2. Run the preflight (P1-P4, P6), deterministic and read-only:
    `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/preflight.py --owner <owner> --repo <clone> ... [--email <email> ...] [--signing-key <key> ...]`
    (`--signing-key` for a key that signs commits for GitHub remotes only, see the setup guide). On
    **FAIL**, stop the migration here: show the output to the user with the
@@ -126,12 +135,10 @@ question before the plan; everything else is decided by the plan.
    print the raw response:
    `glab api --paginate "projects/:id/variables?per_page=100" | python3 ${CLAUDE_PLUGIN_ROOT}/scripts/variable_names.py`
    (the same for `groups/:id/variables`).
-4. The size check (P6) over the source refs:
-   `git ls-remote <gitlab-remote> 'refs/heads/*' 'refs/tags/*' | grep -v '\^{}' | cut -f1 | git rev-list --objects --stdin | git cat-file --batch-check='%(objecttype) %(objectname) %(objectsize) %(rest)' | awk '$1=="blob" && $3>50*1024*1024'`.
-5. Find the content changes (C1-C7):
+4. Find the content changes (C1-C7):
    `git grep -niIE 'gitlab\.com|gitlab-ci|registry\.gitlab|merge request|\bMRs?\b|glab' <gitlab-remote>/<default>`,
    plus the template, CODEOWNERS and badge locations.
-6. Record the state of every local clone (P9): `git status --porcelain`, `git worktree list`,
+5. Record the state of every local clone (P9): `git status --porcelain`, `git worktree list`,
    branches with unpushed commits. Unpushed work is pushed to GitLab first only if the user says so
    in the plan; otherwise it stays local and is listed.
 

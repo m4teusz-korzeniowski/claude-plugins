@@ -57,6 +57,13 @@ class LayoutTest(unittest.TestCase):
                 self.assertEqual(fields.get("name"), os.path.basename(os.path.dirname(path)))
                 self.assertGreater(len(fields.get("description", "")), 40)
 
+    def test_skills_have_no_positional_placeholders(self):
+        # Claude Code replaces $0, $1, ... in a skill with its arguments, which breaks shell snippets
+        # such as awk '$1 == "x"'. Only $ARGUMENTS is meant to be substituted.
+        for path in glob.glob(os.path.join(ROOT, "plugins", "*", "skills", "**", "*.md"), recursive=True):
+            with self.subTest(skill=os.path.relpath(path, ROOT)):
+                self.assertIsNone(re.search(r"\$[0-9]", read(path)))
+
     def test_agents_have_matching_names_and_descriptions(self):
         for path in glob.glob(os.path.join(ROOT, "plugins", "*", "agents", "*.md")):
             with self.subTest(agent=os.path.relpath(path, ROOT)):
