@@ -1,0 +1,59 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # Fixed job names ("test (oldest)", "test (newest)") so the required checks never change.
+    name: test (${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: [oldest, newest]
+    steps:
+      - uses: actions/checkout@v7
+
+      # oldest: the oldest Python actions/setup-python offers for this runner's Ubuntu, read from
+      # the manifest setup-python itself uses, so the minimum moves with ubuntu-latest.
+      # newest: 3.x, the newest stable Python 3.
+      - name: Pick the Python version
+        id: pick
+        env:
+          WHICH: ${{ matrix.python }}
+        run: |
+          if [ "$WHICH" = newest ]; then
+            echo "version=3.x" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          . /etc/os-release
+          curl -fsSL https://raw.githubusercontent.com/actions/python-versions/main/versions-manifest.json |
+            python3 -c '
+          import json, sys
+          release = sys.argv[1]
+          minors = {
+              tuple(int(part) for part in entry["version"].split(".")[:2])
+              for entry in json.load(sys.stdin)
+              if entry["stable"]
+              for build in entry["files"]
+              if build["platform"] == "linux" and build["arch"] == "x64"
+              and build.get("platform_version") == release
+          }
+          if not minors:
+              sys.exit("no Python builds for Ubuntu " + release + " in the setup-python manifest")
+          print("version=%d.%d" % min(minors))
+          ' "$VERSION_ID" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ steps.pick.outputs.version }}
+
+      - run: python -m unittest discover -s tests -v
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
