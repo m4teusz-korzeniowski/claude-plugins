@@ -69,6 +69,38 @@ class CommitHeadsTest(unittest.TestCase):
         refs, _ = compare_repo.parse_ls_remote(SOURCE)
         self.assertEqual(compare_repo.commit_heads(refs, {"refs/heads/main": A}), [("refs/heads/main", A)])
 
+    def test_checks_the_source_tip_of_a_branch_ahead(self):
+        refs, _ = compare_repo.parse_ls_remote(SOURCE)
+        self.assertEqual(compare_repo.commit_heads(refs, {"refs/heads/main": C}, ["refs/heads/main"]),
+                         [("refs/heads/main", A)])
+
+
+class SplitAheadTest(unittest.TestCase):
+    def test_separates_branches_ahead_and_marks_allowed_ones(self):
+        different = ["refs/heads/develop", "refs/heads/main", "refs/heads/old", "refs/tags/v1"]
+        statuses = {"refs/heads/develop": ("ahead", 1), "refs/heads/main": ("ahead", 2),
+                    "refs/heads/old": ("diverged", 0)}
+        self.assertEqual(compare_repo.split_ahead(different, statuses, ["main"]),
+                         (["refs/heads/old", "refs/tags/v1"],
+                          [("refs/heads/develop", 1), ("refs/heads/main", 2)], ["refs/heads/main"]))
+
+
+class CompareStatusTest(unittest.TestCase):
+    def test_reads_status_and_count(self):
+        with mock.patch.object(compare_repo, "run", return_value="ahead\t2\n") as run:
+            self.assertEqual(compare_repo.compare_status("org/repo", A, C), ("ahead", 2))
+        self.assertEqual(run.call_args[0][0][2], "repos/org/repo/compare/{}...{}".format(A, C))
+
+    def test_base_unknown_to_github_counts_as_diverged(self):
+        error = compare_repo.CompareError("gh api repos/org/repo/compare/x...y failed: Not Found (HTTP 404)")
+        with mock.patch.object(compare_repo, "run", side_effect=error):
+            self.assertEqual(compare_repo.compare_status("org/repo", A, C), ("diverged", 0))
+
+    def test_other_errors_stop_the_comparison(self):
+        with mock.patch.object(compare_repo, "run", side_effect=compare_repo.CompareError("network")):
+            with self.assertRaises(compare_repo.CompareError):
+                compare_repo.compare_status("org/repo", A, C)
+
 
 class CommitInfoTest(unittest.TestCase):
     def test_signed_commit_with_committer_email(self):
@@ -161,15 +193,18 @@ class GithubVerificationTest(unittest.TestCase):
 
 
 class CompareTest(unittest.TestCase):
-    def compare(self, target_ls_remote, local, remote, ignored=()):
+    def compare(self, target_ls_remote, local, remote, ignored=(), status=("diverged", 0), allowed=()):
         def fake_run(args, cwd=None, stdin=None):
             return SOURCE if SOURCE_URL in args else target_ls_remote
 
         with mock.patch.object(compare_repo, "run", side_effect=fake_run), \
-                mock.patch.object(compare_repo, "local_commits", return_value=local), \
+                mock.patch.object(compare_repo, "compare_status", return_value=status), \
+                mock.patch.object(compare_repo, "local_commits", return_value=local) as local_commits, \
                 mock.patch.object(compare_repo, "github_verification", return_value=remote):
-            return compare_repo.compare("/repo", SOURCE_URL, "org/repo", ignored_branches=ignored,
-                                        own_emails=[ME])
+            result = compare_repo.compare("/repo", SOURCE_URL, "org/repo", ignored_branches=ignored,
+                                          own_emails=[ME], allowed_ahead=allowed)
+        self.checked_heads = local_commits.call_args[0][1] if local_commits.called else []
+        return result
 
     def test_identical_repository_passes(self):
         result = self.compare(SOURCE, {A: (True, ME), B: (False, ME)},
@@ -207,6 +242,25 @@ class CompareTest(unittest.TestCase):
         self.assertFalse(self.compare(target, {}, {})["ok"])
         self.assertTrue(self.compare(target, {}, {}, ignored=["move-to-github"])["ok"])
 
+    def test_diverged_branch_fails(self):
+        target = SOURCE.replace(A + "\trefs/heads/main", C + "\trefs/heads/main")
+        result = self.compare(target, {B: (False, ME)}, {B: (False, "unsigned")}, allowed=["main"])
+        self.assertFalse(result["ok"])
+        self.assertEqual((result["different"], result["ahead"]), (["refs/heads/main"], []))
+        self.assertNotIn(A, self.checked_heads)
+
+    def test_branch_ahead_is_checked_and_passes_only_when_allowed(self):
+        target = SOURCE.replace(A + "\trefs/heads/main", C + "\trefs/heads/main")
+        local, remote = {A: (True, ME)}, {A: (True, "valid")}
+        result = self.compare(target, local, remote, status=("ahead", 2))
+        self.assertFalse(result["ok"])
+        self.assertIn(A, self.checked_heads)
+        self.assertIn("ahead on target: refs/heads/main by 2 commit(s)", compare_repo.render(result))
+        result = self.compare(target, local, remote, status=("ahead", 2), allowed=["main"])
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["ahead"], [{"ref": "refs/heads/main", "commits": 2, "allowed": True}])
+        self.assertIn("Refs: OK", compare_repo.render(result))
+
     def test_empty_target_fails(self):
         result = self.compare("", {}, {})
         self.assertFalse(result["ok"])
@@ -222,7 +276,8 @@ class MainTest(unittest.TestCase):
                                       "--email", ME])
 
     def test_exit_codes(self):
-        base = {"target": "o/r", "branches": 0, "tags": 0, "missing": [], "different": [], "extra": [],
+        base = {"target": "o/r", "branches": 0, "tags": 0, "missing": [], "different": [], "ahead": [],
+                "extra": [],
                 "default_branch": {"source": None, "target": None}, "signatures": {},
                 "signature_problems": [], "signature_warnings": []}
         self.assertEqual(self.main(dict(base, ok=True)), 0)

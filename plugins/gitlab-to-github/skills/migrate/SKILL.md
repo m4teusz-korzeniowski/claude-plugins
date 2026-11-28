@@ -205,7 +205,8 @@ For each repository in the plan's order:
 5. **Verify the git data**: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/compare_repo.py --repo <local
    clone> --source <GitLab URL> --target <owner>/<name> --email <each of the user's emails>`. It
    compares refs, the default branch and every commit's signature (G1-G5) and exits non-zero on a
-   mismatch. A signed commit of the user's that is not Verified means P4 was not met: fix P4, then
+   mismatch. When it runs again after the content pull request of step 6 is merged (a resumed run),
+   add `--allow-ahead <default branch>`. A signed commit of the user's that is not Verified means P4 was not met: fix P4, then
    report the affected commits (re-pushing does not change GitHub's record). Warnings about other
    people's signatures go on the user list.
 6. **Content changes** (C1-C6 as approved) on a task branch from the default branch, named and

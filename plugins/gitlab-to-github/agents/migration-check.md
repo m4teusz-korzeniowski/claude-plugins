@@ -49,7 +49,8 @@ GitLab returns CI/CD variables with their values: read them only through
    - Run `python3 <compare_repo.py> --repo <local clone> --source <GitLab URL of the project>
      --target <owner>/<name> --email <each of the user's emails>`, with `--ignore-branch <branch>`
      for each branch that is the head of a pull request the migration opened (confirm with
-     `gh pr list -R <owner>/<name> --head <branch> --state all`; don't take the prompt's word). It
+     `gh pr list -R <owner>/<name> --head <branch> --state all`; don't take the prompt's word), and
+     `--allow-ahead <branch>` for the base branch of each such pull request that is merged. It
      covers G1-G5; add G6 when the project uses LFS.
    - Compare the settings (S1-S7) from `glab api projects/<id>` and related endpoints with
      `gh api repos/<owner>/<name>`, `.../branches/<branch>/protection` and `.../rulesets`.

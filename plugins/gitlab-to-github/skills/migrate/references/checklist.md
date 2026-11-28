@@ -26,7 +26,7 @@ reports, in a separate session.
 
 | ID | Check |
 |---|---|
-| G1 | Every source branch exists on the target with the same SHA |
+| G1 | Every source branch exists on the target with the same SHA; the base branch of a merged content pull request may be ahead, with the source tip as its ancestor |
 | G2 | Every source tag exists on the target with the same object: annotated and signed tags stay annotated and signed |
 | G3 | The target has no other branches or tags, apart from branches the migration itself opened pull requests from |
 | G4 | The default branch is the same |
