@@ -19,8 +19,9 @@ migration covers, by ID (P1, G5, S6, ...). Read it first; this file says in what
   user's call after the migration (checklist A1).
 - **Never overwrite on GitHub.** No force pushes, no deleting repositories, branches or tags. If a
   target repository holds history that is not part of the source, stop for that repository.
-- **One approval point.** Collect everything first (phase 1), show one plan (phase 2), and after the
-  go-ahead work through it without further questions. When a repository hits a blocker the plan
+- **One approval point.** Agree on what moves where (phase 0, only when not given), collect
+  everything (phase 1), show one plan (phase 2), and after the go-ahead work through it without
+  further questions. When a repository hits a blocker the plan
   could not foresee (push rejected by push protection or by GitHub's object checks, foreign history
   on the target), mark it `failed` in the report with the details, go on with the next repository,
   and ask about all blockers together at the end.
@@ -59,8 +60,24 @@ Work out from the arguments and the conversation:
 - **Source**: a GitLab group (all its own projects, subgroups included:
   `groups/:id/projects?include_subgroups=true&with_shared=false`) or one or more projects. Archived
   projects and forks are included like any other and called out in the plan.
-- **Target owner**: a GitHub organization or the user's account. Ask if it is missing; it is the one
-  thing that cannot be guessed.
+- **Target owner**: a GitHub organization or the user's account.
+
+When the source or the target is not given (the skill was started bare, or with "move my repos to
+GitHub"), don't ask an open question: propose. Read what the user has on both sides (read-only):
+
+- GitLab: the groups they own (`glab api --paginate "groups?min_access_level=50&per_page=100"`)
+  with their project counts, and their personal projects
+  (`glab api --paginate "users/<username>/projects?per_page=100"`), skipping what an earlier report
+  shows as already migrated;
+- GitHub: the organizations they administer (`gh api --paginate user/memberships/orgs`, role
+  `admin`) and their personal account (`gh api user`).
+
+Then suggest a mapping in one short list and ask once to confirm or change it: each GitLab group to
+the organization with the same or a similar name (or "create an organization first" when there is
+none: organizations can only be created on github.com), personal projects to the personal account,
+and the smallest repository as the pilot when nothing has been migrated yet. If `gh` or `glab` is
+not logged in yet, say what to run (phase 1) and propose from what is readable. This is the only
+question before the plan; everything else is decided by the plan.
 - **Names**: the GitLab `path` (not the display `name`). The group's `gitlab-profile` project becomes
   `.github` for an organization, or `<user>/<user>` for a personal account (checklist N8). Subgroups
   are flattened; two projects with the same path in different subgroups are a conflict to resolve
