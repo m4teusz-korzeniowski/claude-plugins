@@ -22,12 +22,12 @@ install the marketplace and plugins there (or at project scope), not only on Win
 
 ### Recommended official plugins
 
-Two plugins from Anthropic's official marketplace `claude-plugins-official` (available without
+Two plugins from Anthropic's built-in directory `anthropic-plugin-directory` (available without
 adding it) help the agent write and test new skills, agents and plugins well:
 
 ```bash
-claude plugin install skill-creator@claude-plugins-official --scope user
-claude plugin install plugin-dev@claude-plugins-official --scope user
+claude plugin install skill-creator@anthropic-plugin-directory --scope user
+claude plugin install plugin-dev@anthropic-plugin-directory --scope user
 ```
 
 ## Plugins
@@ -36,14 +36,11 @@ claude plugin install plugin-dev@claude-plugins-official --scope user
 
 The agent uses these on its own when the task calls for them; each can also be run by hand. They
 read the repository's own conventions (branch names, commit messages, test commands) instead of
-assuming any, and use the GitLab or GitHub connector when the session has one, otherwise `glab` or
-`gh`.
+assuming any.
 
 | Skill | Command | What it does |
 |---|---|---|
 | `commit` | `/git:commit [instructions]` | Run the relevant tests, fix failures, split the changes into sensible commits that follow the repository's convention, on a task branch |
-| `mr` | `/git:mr [instructions]` | Push, open or update the GitLab merge request or GitHub pull request, drive CI to green |
-| `mr-feedback` | `/git:mr-feedback [instructions]` | Apply review comments in new commits and reply in each discussion |
 
 ## No AI attribution
 
