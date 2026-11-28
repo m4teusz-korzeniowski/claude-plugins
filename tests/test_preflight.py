@@ -173,5 +173,40 @@ class SigningTest(unittest.TestCase):
         self.assertIn(("ok", "email me@example.com is verified on GitHub"), statuses)
 
 
+class LargeBlobsTest(unittest.TestCase):
+    def test_only_blobs_over_the_warning_limit_largest_first(self):
+        mb = 1024 * 1024
+        text = "\n".join([
+            "blob {} {} small.txt".format("a" * 40, 10),
+            "blob {} {} big file.bin".format("b" * 40, 60 * mb),
+            "tree {} {} dir".format("c" * 40, 200 * mb),
+            "blob {} {} huge.iso".format("d" * 40, 150 * mb),
+            "commit {} {}".format("e" * 40, 300),
+        ])
+        self.assertEqual(preflight.large_blobs(text), [(150 * mb, "huge.iso"), (60 * mb, "big file.bin")])
+
+
+class SizesTest(unittest.TestCase):
+    def check(self, batch_check):
+        report = preflight.Report()
+        with mock.patch.object(preflight, "source_heads", return_value=["a" * 40]), \
+                mock.patch.object(preflight.compare_repo, "run", side_effect=["objects", batch_check.encode()]):
+            preflight.check_sizes(report, ["/repo"], "gitlab.com")
+        return report
+
+    def test_file_over_100_mb_fails(self):
+        report = self.check("blob {} {} huge.iso".format("d" * 40, 150 * 1024 * 1024))
+        self.assertTrue(report.failed)
+        self.assertIn("huge.iso (150 MB)", report.render())
+
+    def test_file_over_50_mb_only_warns(self):
+        report = self.check("blob {} {} big.bin".format("d" * 40, 60 * 1024 * 1024))
+        self.assertFalse(report.failed)
+        self.assertEqual(report.items[0]["status"], "warn")
+
+    def test_small_files_pass(self):
+        self.assertEqual(self.check("blob {} 10 a.txt".format("d" * 40)).items[0]["status"], "ok")
+
+
 if __name__ == "__main__":
     unittest.main()

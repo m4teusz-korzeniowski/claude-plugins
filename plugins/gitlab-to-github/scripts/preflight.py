@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Check, before anything is pushed, that a GitLab to GitHub migration can keep its guarantees.
 
-Covers checklist items P1-P4: tools and logins (GitLab read-only, no GitHub delete scope), SSH to
-GitHub without prompts, the target owner, and that every key which signed the user's commits is a
-signing key on GitHub and every committer email is verified there. Read-only: GET requests, `ssh -T`,
+Covers checklist items P1-P4 and P6: tools and logins (GitLab read-only, no GitHub delete scope), SSH to
+GitHub without prompts, the target owner, that every key which signed the user's commits is a
+signing key on GitHub and every committer email is verified there, and that no file in the history
+is too large for GitHub. Read-only: GET requests, `ssh -T`,
 `git ls-remote`, `git rev-list`, `git cat-file`, `git config --get`.
 
 Which key signed a commit is read from the signature itself (SSH signatures embed the public key),
@@ -27,6 +28,8 @@ import compare_repo  # noqa: E402
 GH_SCOPES = ("repo", "workflow", "read:org", "user", "admin:public_key", "admin:ssh_signing_key")
 GH_FORBIDDEN_SCOPES = ("delete_repo",)
 GITLAB_READ_ONLY_SCOPES = {"read_api", "read_repository", "read_user", "read_registry"}
+MAX_BLOB_BYTES = 100 * 1024 * 1024  # GitHub rejects larger files
+WARN_BLOB_BYTES = 50 * 1024 * 1024  # GitHub warns above this
 SETUP_GUIDE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                            "skills", "migrate", "references", "setup.md")
 
@@ -192,22 +195,65 @@ def check_ssh(report):
                    "add the key on GitHub and a Host github.com entry (setup guide: SSH key)")
 
 
+def source_heads(repo, host):
+    """Branch and tag objects the clone's GitLab remote has, checked to be present locally."""
+    code, out, err = call(["git", "remote", "-v"], cwd=repo)
+    remote = next((line.split()[0] for line in out.splitlines() if host in line), None)
+    if remote is None:
+        raise compare_repo.CompareError("{} has no remote on {}".format(repo, host))
+    refs, _ = compare_repo.parse_ls_remote(compare_repo.run(["git", "ls-remote", "--symref", remote], cwd=repo))
+    heads = sorted({sha for name, sha in refs.items() if not name.endswith("^{}")})
+    if heads:
+        present = compare_repo.run(["git", "cat-file", "--batch-check"], cwd=repo,
+                                   stdin="".join(sha + "\n" for sha in heads).encode()).decode()
+        if " missing" in present:
+            raise compare_repo.CompareError("{} lacks objects of its {} remote, fetch it first".format(repo, host))
+    return heads
+
+
+def large_blobs(batch_check):
+    """(size, path) of blobs over the warning limit from `git cat-file --batch-check` output."""
+    found = []
+    for line in batch_check.splitlines():
+        fields = line.split(" ", 3)
+        if len(fields) >= 3 and fields[0] == "blob" and int(fields[2]) > WARN_BLOB_BYTES:
+            found.append((int(fields[2]), fields[3] if len(fields) > 3 else ""))
+    return sorted(found, reverse=True)
+
+
+def check_sizes(report, repos, host):
+    for repo in repos:
+        name = os.path.basename(repo.rstrip("/"))
+        try:
+            heads = source_heads(repo, host)
+            if not heads:
+                report.add("P6", "ok", "{}: empty repository".format(name))
+                continue
+            objects = compare_repo.run(["git", "rev-list", "--objects"] + heads, cwd=repo)
+            sizes = compare_repo.run(["git", "cat-file", "--batch-check=%(objecttype) %(objectname) %(objectsize) %(rest)"],
+                                     cwd=repo, stdin=objects.encode()).decode()
+        except compare_repo.CompareError as error:
+            report.add("P6", "fail", str(error), "fetch the GitLab remote in that clone")
+            continue
+        blobs = large_blobs(sizes)
+        over = [blob for blob in blobs if blob[0] > MAX_BLOB_BYTES]
+        listed = ", ".join("{} ({} MB)".format(path, size // (1024 * 1024)) for size, path in blobs[:5])
+        if over:
+            report.add("P6", "fail", "{}: files over 100 MB in history, GitHub rejects the push: {}".format(name, listed),
+                       "decide with the user: Git LFS or rewriting history (both change the repository)")
+        elif blobs:
+            report.add("P6", "warn", "{}: files over 50 MB in history: {}".format(name, listed))
+        else:
+            report.add("P6", "ok", "{}: no file over 50 MB in history".format(name))
+
+
 def user_signatures(repos, emails, host):
     """(SSH key fingerprints, GPG-signed commit count, committer emails) of the user's signed commits."""
     keys, gpg, committers = {}, 0, set()
     for repo in repos:
-        code, out, err = call(["git", "remote", "-v"], cwd=repo)
-        remote = next((line.split()[0] for line in out.splitlines() if host in line), None)
-        if remote is None:
-            raise compare_repo.CompareError("{} has no remote on {}".format(repo, host))
-        refs, _ = compare_repo.parse_ls_remote(compare_repo.run(["git", "ls-remote", "--symref", remote], cwd=repo))
-        heads = sorted({sha for name, sha in refs.items() if not name.endswith("^{}")})
+        heads = source_heads(repo, host)
         if not heads:
             continue
-        present = compare_repo.run(["git", "cat-file", "--batch-check"], cwd=repo,
-                                   stdin="".join(sha + "\n" for sha in heads).encode()).decode()
-        if " missing" in present:
-            raise compare_repo.CompareError("{} lacks commits of its {} remote, fetch it first".format(repo, host))
         shas = compare_repo.run(["git", "rev-list"] + heads, cwd=repo).split()
         raw = compare_repo.parse_batch(compare_repo.run(["git", "cat-file", "--batch"], cwd=repo,
                                                         stdin="".join(sha + "\n" for sha in shas).encode()))
@@ -299,8 +345,9 @@ def run_checks(args):
     login = check_github(report, args.owner)
     check_gitlab(report, args.gitlab_host)
     check_ssh(report)
-    check_signing(report, [os.path.abspath(repo) for repo in args.repo], emails, args.gitlab_host, login,
-                  args.signing_key)
+    repos = [os.path.abspath(repo) for repo in args.repo]
+    check_signing(report, repos, emails, args.gitlab_host, login, args.signing_key)
+    check_sizes(report, repos, args.gitlab_host)
     print(json.dumps(report.items, indent=2) if args.json else report.render())
     return 1 if report.failed else 0
 

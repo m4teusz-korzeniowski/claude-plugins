@@ -7,7 +7,7 @@ automatically, written down for the user with links) or **n/a** (the source does
 
 ## P - Preflight (read-only, before the plan)
 
-`scripts/preflight.py` checks P1-P4 deterministically; `references/setup.md` says how to fix what it
+`scripts/preflight.py` checks P1-P4 and P6 deterministically; `references/setup.md` says how to fix what it
 reports, in a separate session.
 
 | ID | Check |
