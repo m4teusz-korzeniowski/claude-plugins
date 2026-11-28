@@ -7,12 +7,15 @@ automatically, written down for the user with links) or **n/a** (the source does
 
 ## P - Preflight (read-only, before the plan)
 
+`scripts/preflight.py` checks P1-P4 deterministically; `references/setup.md` says how to fix what it
+reports, in a separate session.
+
 | ID | Check |
 |---|---|
-| P1 | `git` works; `gh` is installed and authenticated (`gh auth status`) with the scopes `repo`, `workflow`, `read:org`, `user`, `admin:public_key`, `admin:ssh_signing_key`; `glab` is installed and authenticated (`glab auth status`): the GitLab connector cannot read protected branches, push rules or variables |
+| P1 | `git` works; `gh` is installed and authenticated (`gh auth status`) with the scopes `repo`, `workflow`, `read:org`, `user`, `admin:public_key`, `admin:ssh_signing_key`; `gh` has no `delete_repo` scope; `glab` is installed and logged in with a personal access token limited to read scopes (`read_api`, `read_repository`), so nothing can change GitLab; the GitLab connector cannot read protected branches, push rules or variables |
 | P2 | The target owner exists: an organization the user administers (`gh api user/memberships/orgs/<org>` shows `role: admin`, `state: active`) or the user's own account |
-| P3 | `ssh -o BatchMode=yes -T git@github.com` authenticates as the user without a prompt (exit code 1 with the greeting is success), and `ssh-add -L` lists the authentication and signing keys when they have a passphrase |
-| P4 | **Hard gate before the first push.** Every key that signed the user's commits (`git log --format='%GK %ce' --all` over the source refs, plus `git config user.signingkey`) is registered on GitHub as a **signing** key (`gh api user/ssh_signing_keys`), and every committer email of the user's signed commits is a verified email on the GitHub account (`gh api user/emails`). GitHub records a commit's verification when it is pushed |
+| P3 | `ssh -o BatchMode=yes -T git@github.com` authenticates as the user without a prompt (exit code 1 with the greeting is success): GitHub's host keys are in `known_hosts` and the key for GitHub is usable without a prompt |
+| P4 | **Hard gate before the first push.** Every key that signed the user's commits (read from the signatures in the source history), the current `user.signingkey` and any key that signs for GitHub remotes only is registered on GitHub as a **signing** key (`gh api user/ssh_signing_keys`), and every committer email of the user's signed commits is a verified email on the GitHub account (`gh api user/emails`). GitHub records a commit's verification when it is pushed |
 | P5 | Each target repository name is free, or the existing repository is empty, or every ref it has points to a source commit or an ancestor of one (an interrupted run that a fast-forward push completes) |
 | P6 | No blob over 100 MB anywhere in history; note blobs over 50 MB and repositories over 1 GB |
 | P7 | Git LFS: whether the project uses it (`lfs_enabled` and `statistics.lfs_objects_size`, `.gitattributes` with `filter=lfs`); if it does, `git lfs` is installed |
@@ -34,7 +37,7 @@ automatically, written down for the user with links) or **n/a** (the source does
 
 | ID | GitLab source | GitHub target |
 |---|---|---|
-| S1 | `visibility` | Same visibility; GitLab `internal` has no counterpart: becomes `private`, called out in the plan |
+| S1 | `visibility` | Never more visible than the source: `public` stays `public` (created public, so push protection scans the push), `private` and `internal` become `private`. Opening a repository up later is the user's decision |
 | S2 | `description`, `topics`, homepage/website if set | `description` (GitHub keeps about 350 characters), topics (lowercase letters, digits and hyphens only, so normalised in the plan), `homepage` |
 | S3 | `merge_method` (`merge`, `rebase_merge`, `ff`), `squash_option` | `allow_merge_commit`, `allow_rebase_merge`, `allow_squash_merge`: `merge` and `rebase_merge` allow merge commits, `ff` allows rebase merging; squashing is allowed unless `squash_option` is `never`. GitHub has no semi-linear history, and its rebase merge recreates the commits, which drops the user's own signatures: say both in the plan |
 | S4 | `remove_source_branch_after_merge` | `delete_branch_on_merge` |

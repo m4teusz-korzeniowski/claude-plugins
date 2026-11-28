@@ -28,7 +28,8 @@ Run only commands that read:
 - `gh api` with GET requests only (no `-X`/`--method` other than GET, no `-f`/`-F`/`--input`, which
   turn a call into a write), `gh repo view`, `gh release list`, `gh release view`, `gh pr list`;
 - `glab api` with GET requests only, under the same rules;
-- `python3 <compare_repo.py> ...` and `python3 <variable_names.py>`.
+- `python3 <compare_repo.py> ...`, `python3 <preflight.py> ...` and `python3 <variable_names.py>`
+  (all three next to each other).
 
 Never run `git fetch`, `git push`, `git commit`, `git remote set-url` or anything else that changes a
 repository, a remote or an account, even to fix what you find. If a check needs data you can't get
@@ -59,7 +60,9 @@ GitLab returns CI/CD variables with their values: read them only through
      ref is current.
    - Check the local clone (L1-L3): remotes, upstreams of local branches, worktrees, uncommitted
      work against what the report recorded before the migration.
-3. For the group: the `.github` repository and `profile/README.md` (N8), and that every N item the
+3. Rerun `preflight.py` with the same inputs for P1-P4, and check S1 strictly: a target more
+   visible than its source is a **fail** whatever the report says.
+4. For the group: the `.github` repository and `profile/README.md` (N8), and that every N item the
    source uses appears in the report's user list.
 
 ## Verdicts

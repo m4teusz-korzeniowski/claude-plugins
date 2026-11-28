@@ -19,6 +19,10 @@ migration covers, by ID (P1, G5, S6, ...). Read it first; this file says in what
   user's call after the migration (checklist A1).
 - **Never overwrite on GitHub.** No force pushes, no deleting repositories, branches or tags. If a
   target repository holds history that is not part of the source, stop for that repository.
+- **Never more visible than the source.** A private or internal GitLab project becomes a private
+  GitHub repository; only a public one is created public, and public from the start, because GitHub
+  Free runs push protection (secret scanning at push time) on public repositories only. Making a
+  private project public is the user's decision after the migration, never part of it.
 - **One approval point.** Agree on what moves where (phase 0, only when not given), collect
   everything (phase 1), show one plan (phase 2), and after the go-ahead work through it without
   further questions. When a repository hits a blocker the plan
@@ -36,10 +40,14 @@ migration covers, by ID (P1, G5, S6, ...). Read it first; this file says in what
   its name (`origin` before the migration, `gitlab` after it). Find it with `git remote -v`; never
   assume a name.
 - Tools: `glab api` for GitLab (GET only, always `--paginate` and `per_page=100` on lists; GitLab
-  returns 20 items otherwise), `gh` and `gh api` for GitHub, git over SSH with the user's keys. The
+  returns 20 items otherwise), logged in with a read-only token so GitLab can't be changed; `gh`
+  and `gh api` for GitHub, without the `delete_repo` scope; git over SSH with the user's keys. The
   GitLab connector cannot read protected branches, push rules or variables, so `glab` is required.
   Run SSH non-interactively (`GIT_SSH_COMMAND="ssh -o BatchMode=yes"`), so a missing key fails
-  instead of waiting for a passphrase.
+  instead of waiting for a prompt.
+- **Machine setup is not done here.** Keys, `~/.ssh` files, git config, logins and tokens are
+  prepared in a separate session, guided by `${CLAUDE_PLUGIN_ROOT}/skills/migrate/references/setup.md`
+  (phase 1, step 2).
 
 ## The report
 
@@ -83,22 +91,25 @@ question before the plan; everything else is decided by the plan.
   are flattened; two projects with the same path in different subgroups are a conflict to resolve
   in the plan.
 - **Local clones**: find them by remote URL in the directories where the user keeps projects,
-  starting with the working directory and its siblings.
+  starting with the working directory and its siblings. For projects with no local clone (possibly
+  all of them), propose where to clone them in the same question: next to the existing clones, or
+  `~/projects/<group path>/` when there are none. They are cloned once, with a plain
+  `git clone <GitLab SSH URL>`, and stay there as the user's working clones.
 
 ## Phase 1 - Preflight and inventory (read-only)
 
-1. Run the P checks from the checklist. For anything missing, prepare the exact fix for the plan:
-   - `gh` or `glab` not installed: the install command for this system (the official apt
-     repositories, or the release binary into `~/.local/bin` without sudo).
-   - `gh` or `glab` not logged in: the user runs it themselves, since it opens a browser:
-     `gh auth login -h github.com -p ssh -s workflow,read:org,user,admin:public_key,admin:ssh_signing_key`
-     (or `gh auth refresh -h github.com -s <missing scopes>`), and `glab auth login`.
-   - Signing key not on GitHub: `gh ssh-key add <signing key>.pub --type signing --title <host>`.
-   - SSH to GitHub fails: the authentication key to add
-     (`gh ssh-key add <key>.pub --type authentication`), a `Host github.com` entry for
-     `~/.ssh/config`, or loading the key into the agent (`ssh-add`).
-   - A committer email not verified on GitHub: the user verifies it in the GitHub settings.
-2. Inventory every source project through the GitLab API: `projects/:id?statistics=true`,
+1. Clone the projects that have no local clone yet (as agreed in phase 0), and in each clone fetch
+   from the GitLab remote without touching local tags:
+   `git fetch --prune --no-tags <gitlab-remote> 'refs/heads/*:refs/remotes/<gitlab-remote>/*' 'refs/tags/*'`
+   (the tag objects land in the object store and `FETCH_HEAD` only).
+2. Run the preflight (P1-P4), deterministic and read-only:
+   `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/preflight.py --owner <owner> --repo <clone> ... [--email <email> ...] [--signing-key <key> ...]`
+   (`--signing-key` for a key that signs commits for GitHub remotes only, see the setup guide). On
+   **FAIL**, stop the migration here: write the output into the report, show it to the user with the
+   setup prompt from `${CLAUDE_PLUGIN_ROOT}/skills/migrate/references/setup.md` filled in (absolute
+   paths, owner, clones, the failing lines), and say that running this skill again after the setup
+   continues from here. Don't fix any of it in this session.
+3. Inventory every source project through the GitLab API: `projects/:id?statistics=true`,
    `protected_branches`, `push_rule` (404 on GitLab Free means n/a), `releases`,
    `pipeline_schedules`, `hooks`, `deploy_keys`, `members`, `merge_requests?state=opened`,
    `issues?state=opened`, `registry/repositories`; for a group also `groups/:id` and its `members`.
@@ -106,29 +117,26 @@ question before the plan; everything else is decided by the plan.
    print the raw response:
    `glab api --paginate "projects/:id/variables?per_page=100" | python3 ${CLAUDE_PLUGIN_ROOT}/scripts/variable_names.py`
    (the same for `groups/:id/variables`).
-3. In each local clone, fetch from the GitLab remote without touching local tags:
-   `git fetch --prune --no-tags <gitlab-remote> 'refs/heads/*:refs/remotes/<gitlab-remote>/*' 'refs/tags/*'`
-   (the tag objects land in the object store and `FETCH_HEAD` only). Then the size check (P6) over
-   the source refs:
+4. The size check (P6) over the source refs:
    `git ls-remote <gitlab-remote> 'refs/heads/*' 'refs/tags/*' | grep -v '\^{}' | cut -f1 | git rev-list --objects --stdin | git cat-file --batch-check='%(objecttype) %(objectname) %(objectsize) %(rest)' | awk '$1=="blob" && $3>50*1024*1024'`.
-4. Find the content changes (C1-C7):
+5. Find the content changes (C1-C7):
    `git grep -niIE 'gitlab\.com|gitlab-ci|registry\.gitlab|merge request|\bMRs?\b|glab' <gitlab-remote>/<default>`,
    plus the template, CODEOWNERS and badge locations.
-5. Record the state of every local clone (P9): `git status --porcelain`, `git worktree list`,
+6. Record the state of every local clone (P9): `git status --porcelain`, `git worktree list`,
    branches with unpushed commits. Unpushed work is pushed to GitLab first only if the user says so
    in the plan; otherwise it stays local and is listed.
 
 ## Phase 2 - The plan (the approval point)
 
-P1-P4 are a hard gate: the user's signing key and emails must be on GitHub **before the first
-push**, because GitHub records a commit's verification when it is pushed. Put what the user must do
-at the top of the plan, and check it again after the go-ahead.
+Preflight is a hard gate: the user's signing keys and emails must be on GitHub **before the first
+push**, because GitHub records a commit's verification when it is pushed. The plan is only made
+once preflight passes; after the go-ahead run it once more before the first push.
 
 Write the plan into the report and show it to the user in short form:
 
-- the repository mapping (GitLab path → GitHub `owner/name`, visibility), in the order of migration:
+- the repository mapping (GitLab path → GitHub `owner/name`, visibility per the rule above), in the
+  order of migration:
   the smallest and simplest first, so a problem shows early;
-- what the user must do first and what the migration will change on the GitHub account (keys);
 - the settings mapping per repository (S1-S7), with everything GitHub cannot match called out:
   `internal` visibility, semi-linear history, `ff` merges (GitHub's rebase merge rewrites commits and
   drops the user's signatures), protection that GitHub Free lacks for private repositories, topics
@@ -146,7 +154,8 @@ For each repository in the plan's order:
 
 1. **Create** the target if it does not exist:
    `gh repo create <owner>/<name> --<visibility> --description "<description>" --disable-wiki`
-   (keep the wiki when S5 says so). If it exists (P5): empty, or every ref it has points to a source
+   (keep the wiki when S5 says so), then confirm with `gh repo view <owner>/<name> --json visibility`
+   that it is not more visible than the GitLab project. If it exists (P5): empty, or every ref it has points to a source
    commit or one of its ancestors, means an interrupted run; continue. Anything else: `failed`.
 2. **Push the history** from the local clone, through a remote named `github`
    (`git remote add github git@github.com:<owner>/<name>.git` if missing). Push exactly the SHAs the
