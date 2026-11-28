@@ -1,9 +1,0 @@
-{
-  "name": "git-guard",
-  "description": "PreToolUse hooks that keep an agent's git work safe in any repository: no AI attribution in commits or merge requests, no skipped hooks or signing, no pushes to protected branches or force pushes, no secrets",
-  "author": {
-    "name": "Mateusz Korzeniowski"
-  },
-  "repository": "https://gitlab.com/m4teusz-korzeniowski/claude-plugins",
-  "license": "MIT"
-}
