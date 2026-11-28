@@ -7,7 +7,7 @@ migration. Anything specific to one project belongs in that project's `.claude/`
 ## Usage
 
 ```bash
-claude plugin marketplace add git@gitlab.com:m4teusz-korzeniowski/claude-plugins.git
+claude plugin marketplace add git@github.com:m4teusz-korzeniowski/claude-plugins.git
 claude plugin install git@mk-tools --scope user
 claude plugin install gitlab-to-github@mk-tools --scope user
 ```
@@ -78,7 +78,7 @@ python -m unittest discover -s tests
 
 Plugin manifests deliberately have no `version`: Claude Code then treats every commit as a new
 version, so `main` reaches every installation on the next update. Work on feature branches and merge
-into `main` through a merge request; the pipeline runs the tests above.
+into `main` through a pull request; run the tests above before merging.
 
 ## License
 

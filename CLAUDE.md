@@ -28,7 +28,7 @@ conventions at run time rather than hardcoding a project's names, tools or forma
 - No `version` in plugin manifests: every commit on `main` is a release.
 - Keep every text file LF (`.gitattributes` enforces it); `.sh` files break with CRLF.
 - Commit subjects: `<plugin or area>: <summary>`, imperative mood.
-- Branches: `main` plus short-lived feature branches, merged through merge requests.
+- Branches: `main` plus short-lived feature branches, merged through pull requests.
 
 ## Tests
 
