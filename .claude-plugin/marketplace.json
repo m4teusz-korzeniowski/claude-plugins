@@ -1,6 +1,6 @@
 {
   "name": "mk-tools",
-  "description": "Personal Claude Code plugins that work in any repository: git workflow skills for an agent",
+  "description": "Personal Claude Code plugins that work in any repository: git workflow skills for an agent and a GitLab to GitHub migration",
   "owner": {
     "name": "Mateusz Korzeniowski"
   },
@@ -9,6 +9,11 @@
       "name": "git",
       "source": "./plugins/git",
       "description": "Git workflow skills for any repository, used by the agent on its own: split the finished work into tested commits on a task branch"
+    },
+    {
+      "name": "gitlab-to-github",
+      "source": "./plugins/gitlab-to-github",
+      "description": "Move GitLab projects or a whole group to GitHub one to one: history with signatures, settings, releases and links, with a read-only check of the result against the source"
     }
   ]
 }

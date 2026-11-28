@@ -57,6 +57,22 @@ class LayoutTest(unittest.TestCase):
                 self.assertEqual(fields.get("name"), os.path.basename(os.path.dirname(path)))
                 self.assertGreater(len(fields.get("description", "")), 40)
 
+    def test_agents_have_matching_names_and_descriptions(self):
+        for path in glob.glob(os.path.join(ROOT, "plugins", "*", "agents", "*.md")):
+            with self.subTest(agent=os.path.relpath(path, ROOT)):
+                fields = frontmatter(read(path))
+                self.assertIsNotNone(fields, "missing frontmatter")
+                self.assertEqual(fields.get("name"), os.path.splitext(os.path.basename(path))[0])
+                self.assertTrue(fields.get("description", "").startswith("Use this agent"))
+                self.assertIn("model", fields)
+
+    def test_plugin_root_references_exist(self):
+        for path in glob.glob(os.path.join(ROOT, "plugins", "*", "**", "*.md"), recursive=True):
+            plugin_root = os.path.join(ROOT, "plugins", os.path.relpath(path, os.path.join(ROOT, "plugins")).split(os.sep)[0])
+            for reference in re.findall(r"\$\{CLAUDE_PLUGIN_ROOT\}/([\w./-]+)", read(path)):
+                with self.subTest(file=os.path.relpath(path, ROOT), reference=reference):
+                    self.assertTrue(os.path.exists(os.path.join(plugin_root, reference)))
+
     def test_hook_commands_point_to_existing_scripts(self):
         for path in glob.glob(os.path.join(ROOT, "plugins", "*", "hooks", "hooks.json")):
             plugin_root = os.path.dirname(os.path.dirname(path))

@@ -1,14 +1,15 @@
 # claude-plugins
 
 Personal [Claude Code](https://code.claude.com) plugin marketplace `mk-tools`. It holds only what is
-useful in any repository: git workflow skills the agent picks up on its own. Anything specific to
-one project belongs in that project's `.claude/` or CLAUDE.md.
+useful in any repository: git workflow skills the agent picks up on its own and a GitLab to GitHub
+migration. Anything specific to one project belongs in that project's `.claude/` or CLAUDE.md.
 
 ## Usage
 
 ```bash
 claude plugin marketplace add git@gitlab.com:m4teusz-korzeniowski/claude-plugins.git
 claude plugin install git@mk-tools --scope user
+claude plugin install gitlab-to-github@mk-tools --scope user
 ```
 
 `--scope` decides where the plugin is enabled: `user` for every project in this environment,
@@ -41,6 +42,21 @@ assuming any.
 | Skill | Command | What it does |
 |---|---|---|
 | `commit` | `/git:commit [instructions]` | Run the relevant tests, fix failures, split the changes into sensible commits that follow the repository's convention, on a task branch |
+
+### `gitlab-to-github` - repository migration
+
+| Part | How it starts | What it does |
+|---|---|---|
+| `migrate` skill | "move these repositories to GitHub", `/gitlab-to-github:migrate [source] [target]` | Preflight and inventory, one plan to approve, then on its own: create the repositories, push every branch and tag from the local clones (SHAs and signatures unchanged), map settings and branch protection, recreate releases, fix GitLab links in a pull request per repository, repoint local clones, and list what cannot be moved |
+| `migration-check` agent | started by `migrate` at the end, or "check the migration" | Read-only audit of the live GitLab, GitHub and local state against the checklist; pass, fail or warn per item with the command that shows it |
+| `compare_repo.py` | run by both | Compares refs, default branch and every commit's signature between source and target; signed is read from the commit itself, so it doesn't depend on local git config |
+| `variable_names.py` | run by both | Filters GitLab CI/CD variables down to their names and flags, so values never reach the agent |
+
+[`checklist.md`](plugins/gitlab-to-github/skills/migrate/references/checklist.md) lists everything a
+migration covers. GitLab is only read, never changed; archiving the old projects stays the user's
+decision. The progress is kept in a report file in the working directory, so an interrupted
+migration continues where it stopped. Needs `gh` and `glab`, both logged in. The check agent is
+read-only by its instructions only: plugin agents can't carry their own hooks.
 
 ## No AI attribution
 
