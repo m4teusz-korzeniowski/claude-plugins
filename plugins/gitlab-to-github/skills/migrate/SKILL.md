@@ -27,7 +27,7 @@ migration covers, by ID (P1, G5, S6, ...). Read it first; this file says in what
   everything (phase 1), show one plan (phase 2), and after the go-ahead work through it without
   further questions. When a repository hits a blocker the plan
   could not foresee (push rejected by push protection or by GitHub's object checks, foreign history
-  on the target), mark it `failed` in the report with the details, go on with the next repository,
+  on the target), mark it `failed` with the details, go on with the next repository,
   and ask about all blockers together at the end.
 - Never bypass GitHub push protection, never read the values of CI/CD variables, never skip git
   hooks or signing, never add AI attribution to commits, pull requests or comments.
@@ -49,17 +49,20 @@ migration covers, by ID (P1, G5, S6, ...). Read it first; this file says in what
   prepared in a separate session, guided by `${CLAUDE_PLUGIN_ROOT}/skills/migrate/references/setup.md`
   (phase 1, step 2).
 
-## The report
+## Progress and resuming
 
-Keep the state in a report file, `github-migration-<source>.md` in the session's working directory
-(`<source>` is the GitLab path with `/` replaced by `-`). If the working directory is inside a git
-repository, add the file name to `$(git rev-parse --git-path info/exclude)` so it is never
-committed.
+Write no state or report file anywhere: the migration leaves nothing behind except the migration
+itself (repositories on GitHub, their content pull requests, clones and remotes). The session is
+the record.
 
-The report holds: the inputs, the plan as approved, and one table per repository with every
-checklist item and its state (`todo`, `done`, `listed`, `n/a`, `failed`) plus a short note. Update it
-after every step. When the skill starts and the report exists, read it and continue from the first
-item that is not finished.
+- Show progress in the session's task list: one item per repository, marked as each finishes or
+  fails.
+- Every step checks the live state before acting, so the live state is the progress. When the skill
+  starts and some targets already exist, find out what is done from GitLab, GitHub and the local
+  clones (`compare_repo.py`, the settings, releases, remotes) and show "done / remaining" in the
+  plan. Decisions from an earlier session are asked again.
+- Each item of the checklist ends as **done**, **listed**, **n/a** or **failed**; the summary in
+  phase 5 reports them.
 
 ## Phase 0 - Inputs
 
@@ -75,8 +78,8 @@ GitHub"), don't ask an open question: propose. Read what the user has on both si
 
 - GitLab: the groups they own (`glab api --paginate "groups?min_access_level=50&per_page=100"`)
   with their project counts, and their personal projects
-  (`glab api --paginate "users/<username>/projects?per_page=100"`), skipping what an earlier report
-  shows as already migrated;
+  (`glab api --paginate "users/<username>/projects?per_page=100"`), marking those that already
+  exist on GitHub as possibly migrated;
 - GitHub: the organizations they administer (`gh api --paginate user/memberships/orgs`, role
   `admin`) and their personal account (`gh api user`).
 
@@ -105,7 +108,7 @@ question before the plan; everything else is decided by the plan.
 2. Run the preflight (P1-P4), deterministic and read-only:
    `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/preflight.py --owner <owner> --repo <clone> ... [--email <email> ...] [--signing-key <key> ...]`
    (`--signing-key` for a key that signs commits for GitHub remotes only, see the setup guide). On
-   **FAIL**, stop the migration here: write the output into the report, show it to the user with the
+   **FAIL**, stop the migration here: show the output to the user with the
    setup prompt from `${CLAUDE_PLUGIN_ROOT}/skills/migrate/references/setup.md` filled in (absolute
    paths, owner, clones, the failing lines), and say that running this skill again after the setup
    continues from here. Don't fix any of it in this session.
@@ -132,7 +135,7 @@ Preflight is a hard gate: the user's signing keys and emails must be on GitHub *
 push**, because GitHub records a commit's verification when it is pushed. The plan is only made
 once preflight passes; after the go-ahead run it once more before the first push.
 
-Write the plan into the report and show it to the user in short form:
+Show the plan to the user in short form:
 
 - the repository mapping (GitLab path → GitHub `owner/name`, visibility per the rule above), in the
   order of migration:
@@ -204,14 +207,16 @@ For each repository in the plan's order:
    `branch.<name>.remote` is now `gitlab`: `git branch --set-upstream-to=origin/<name> <name>` when
    `origin/<name>` exists. Compare `git status --porcelain` and `git worktree list` with the state
    recorded in phase 1.
-8. Update the report and move on to the next repository.
+8. Mark the repository in the task list and move on to the next one.
 
 ## Phase 4 - Independent check
 
 When every repository is through phase 3, start the `migration-check` agent. Give it, in the prompt:
 the absolute path of the checklist, the absolute path of `compare_repo.py`
-(`${CLAUDE_PLUGIN_ROOT}/scripts/compare_repo.py`), the report path, the source group or projects,
-the target owner, the local clone paths and the user's emails. Don't tell it what you expect to
+(`${CLAUDE_PLUGIN_ROOT}/scripts/compare_repo.py`), the source group or projects, the target owner,
+the local clone paths, the user's emails, the approved plan with its exceptions, the branches of
+the content pull requests, the items marked **listed**, and the state of each clone recorded in
+phase 1. Don't tell it what you expect to
 find.
 
 Fix every **fail** it reports, then run the agent again; up to three rounds. Treat its **warn**
