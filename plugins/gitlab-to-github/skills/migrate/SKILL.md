@@ -72,32 +72,38 @@ Work out from the arguments and the conversation:
   `groups/:id/projects?include_subgroups=true&with_shared=false`) or one or more projects. Archived
   projects and forks are included like any other and called out in the plan.
 - **Target owner**: a GitHub organization or the user's account.
-
-When the source or the target is not given (the skill was started bare, or with "move my repos to
-GitHub"), don't ask an open question: propose. Read what the user has on both sides (read-only):
-
-- GitLab: the groups they own (`glab api --paginate "groups?min_access_level=50&per_page=100"`)
-  with their project counts, and their personal projects
-  (`glab api --paginate "users/<username>/projects?per_page=100"`), marking those that already
-  exist on GitHub as possibly migrated;
-- GitHub: the organizations they administer (`gh api --paginate user/memberships/orgs`, role
-  `admin`) and their personal account (`gh api user`).
-
-Then suggest a mapping in one short list and ask once to confirm or change it: each GitLab group to
-the organization with the same or a similar name (or "create an organization first" when there is
-none: organizations can only be created on github.com), personal projects to the personal account,
-and the smallest repository as the pilot when nothing has been migrated yet. If `gh` or `glab` is
-not logged in yet, say what to run (phase 1) and propose from what is readable. This is the only
-question before the plan; everything else is decided by the plan.
 - **Names**: the GitLab `path` (not the display `name`). The group's `gitlab-profile` project becomes
   `.github` for an organization, or `<user>/<user>` for a personal account (checklist N8). Subgroups
   are flattened; two projects with the same path in different subgroups are a conflict to resolve
   in the plan.
 - **Local clones**: find them by remote URL in the directories where the user keeps projects,
-  starting with the working directory and its siblings. For projects with no local clone (possibly
-  all of them), propose where to clone them in the same question: next to the existing clones, or
+  starting with the working directory and its siblings. For projects with no local clone, propose
+  where to clone them in the same question: next to the existing clones, or
   `~/projects/<group path>/` when there are none. They are cloned once, with a plain
   `git clone <GitLab SSH URL>`, and stay there as the user's working clones.
+
+When the source or the target is not given (the skill was started bare, or with "move my repos to
+GitHub"), don't ask an open question: propose, and keep the proposal as small as the context
+allows. **The default scope comes from where the session runs**, never "everything":
+
+- the working directory is a clone of a GitLab project: that project;
+- the working directory holds clones of projects from one GitLab group (a workspace): that group;
+- anything else: no default; list the groups and projects and ask which ones.
+
+Read what the user has (read-only): on GitLab the groups they own
+(`glab api --paginate "groups?min_access_level=50&per_page=100"`) and their personal projects
+(`glab api --paginate "users/<username>/projects?per_page=100"`); on GitHub the organizations they
+administer (`gh api --paginate user/memberships/orgs`, role `admin`) and their personal account
+(`gh api user`). Without logins, use what is readable (public projects, the local clones).
+
+Then ask once, in a few lines: the proposed source and its target (a project of a personal
+namespace to the personal account, a group to the organization with the same or a similar name, or
+"create an organization first" when there is none: organizations can only be created on
+github.com), where missing clones go, and one line naming the rest of what is on GitLab
+("also on GitLab: ...") without mapping it. When the scope holds several projects and nothing has
+been migrated yet, suggest the smallest one with a local clone as the pilot. If `gh` or `glab` is
+not logged in yet, say that the preflight comes next and will guide the setup. This is the only
+question before the plan; everything else is decided by the plan.
 
 ## Phase 1 - Preflight and inventory (read-only)
 
