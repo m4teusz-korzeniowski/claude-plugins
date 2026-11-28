@@ -78,7 +78,9 @@ python -m unittest discover -s tests
 
 Plugin manifests deliberately have no `version`: Claude Code then treats every commit as a new
 version, so `main` reaches every installation on the next update. Work on feature branches and merge
-into `main` through a pull request; run the tests above before merging.
+into `main` through a pull request. The [`tests`](.github/workflows/tests.yml) workflow on GitHub
+runs the tests on every pull request and push to `main`, on the oldest and the newest Python that
+GitHub Actions offers on `ubuntu-latest`.
 
 ## License
 
