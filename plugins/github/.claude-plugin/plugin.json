@@ -1,0 +1,9 @@
+{
+  "name": "github",
+  "description": "GitHub repository settings from the agent: protect long-lived branches with one ruleset (no deletion or force push, pull requests only, required checks, signed commits), shown as JSON before anything changes",
+  "author": {
+    "name": "Mateusz Korzeniowski"
+  },
+  "repository": "https://github.com/m4teusz-korzeniowski/claude-plugins",
+  "license": "MIT"
+}
