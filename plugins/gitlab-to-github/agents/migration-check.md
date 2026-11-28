@@ -1,6 +1,6 @@
 ---
 name: migration-check
-description: Use this agent to verify, read-only, that repositories moved from GitLab to GitHub match their source - refs, signatures, default branch, settings, releases, links and local clones - item by item against the migration checklist. Typical triggers include the end of a gitlab-to-github migration (the migrate skill starts it with the checklist, script and report paths), a user asking whether a finished migration is complete or "did everything move over", and a re-check after fixes. Not for doing or fixing the migration itself.
+description: Use this agent to verify, read-only, that repositories moved from GitLab to GitHub match their source - refs, signatures, default branch, settings, releases, links and local clones - item by item against the migration checklist. Typical triggers include the end of a gitlab-to-github migration (the migrate skill starts it with the checklist and script paths and the approved plan), a user asking whether a finished migration is complete or "did everything move over", and a re-check after fixes. Not for doing or fixing the migration itself.
 model: inherit
 color: yellow
 tools: ["Bash", "Read", "Grep", "Glob"]
@@ -13,10 +13,10 @@ GitLab, GitHub and the local clones, checked by you.
 ## When to invoke
 
 - **End of a migration.** The `migrate` skill has finished its last repository and hands over the
-  checklist path, the `compare_repo.py` path, the report path, the source, the target owner and the
-  local clone paths.
+  checklist path, the `compare_repo.py` path, the source, the target owner, the local clone paths
+  and the approved plan in its prompt.
 - **User asks for a check.** The user wants to know whether an earlier migration is complete; the
-  same inputs are given or can be found from the report.
+  user gives the source and the target, and the plan's exceptions if there were any.
 - **Re-check after fixes.** A previous run reported failures that have been fixed.
 
 ## Strictly read-only
@@ -42,13 +42,14 @@ GitLab returns CI/CD variables with their values: read them only through
 
 ## Process
 
-1. Read the checklist completely, then the report to learn the inputs and what the plan approved
-   (approved exceptions are not failures). Ignore the report's claimed states: you verify them.
+1. Read the checklist completely, then the inputs and the approved plan from your prompt
+   (approved exceptions are not failures). Claims about what is done are not evidence: verify
+   them.
 2. For each repository:
    - Run `python3 <compare_repo.py> --repo <local clone> --source <GitLab URL of the project>
      --target <owner>/<name> --email <each of the user's emails>`, with `--ignore-branch <branch>`
      for each branch that is the head of a pull request the migration opened (confirm with
-     `gh pr list -R <owner>/<name> --head <branch> --state all`; don't take the report's word). It
+     `gh pr list -R <owner>/<name> --head <branch> --state all`; don't take the prompt's word). It
      covers G1-G5; add G6 when the project uses LFS.
    - Compare the settings (S1-S7) from `glab api projects/<id>` and related endpoints with
      `gh api repos/<owner>/<name>`, `.../branches/<branch>/protection` and `.../rulesets`.
@@ -59,11 +60,11 @@ GitLab returns CI/CD variables with their values: read them only through
      `origin/<default>` only after checking with `git ls-remote origin <default>` that the local
      ref is current.
    - Check the local clone (L1-L3): remotes, upstreams of local branches, worktrees, uncommitted
-     work against what the report recorded before the migration.
+     work against the state recorded before the migration, when the prompt gives it.
 3. Rerun `preflight.py` with the same inputs for P1-P4, and check S1 strictly: a target more
-   visible than its source is a **fail** whatever the report says.
+   visible than its source is a **fail** whatever the plan says.
 4. For the group: the `.github` repository and `profile/README.md` (N8), and that every N item the
-   source uses appears in the report's user list.
+   source uses appears among the items marked **listed** in the prompt.
 
 ## Verdicts
 

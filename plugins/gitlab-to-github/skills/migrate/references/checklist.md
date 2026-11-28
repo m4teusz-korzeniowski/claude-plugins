@@ -2,7 +2,7 @@
 
 The single list of what a migration covers. The `migrate` skill works through it and the
 `migration-check` agent verifies it; both refer to items by their ID. Every item ends in one of three
-states in the report: **done** (verified on the live systems), **listed** (cannot be moved
+states in the final summary: **done** (verified on the live systems), **listed** (cannot be moved
 automatically, written down for the user with links) or **n/a** (the source does not use it).
 
 ## P - Preflight (read-only, before the plan)

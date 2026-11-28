@@ -56,8 +56,8 @@ assuming any.
 [`checklist.md`](plugins/gitlab-to-github/skills/migrate/references/checklist.md) lists everything a
 migration covers. GitLab is only read, never changed (the GitLab token can only read); a
 repository is never made more visible than it was on GitLab; archiving the old projects stays the
-user's decision. The progress is kept in a report file in the working directory, so an interrupted
-migration continues where it stopped. Needs `gh` and `glab`, both logged in. The check agent is
+user's decision. No state or report file is written: progress shows in the session, and an
+interrupted migration continues from what it finds on GitLab, GitHub and the local clones. Needs `gh` and `glab`, both logged in. The check agent is
 read-only by its instructions only: plugin agents can't carry their own hooks.
 
 ## No AI attribution
