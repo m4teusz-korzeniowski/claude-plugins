@@ -10,6 +10,10 @@ depend on the local signature verification setup. A signed commit that GitHub do
 Verified fails the comparison when its committer email is one of the user's (`--email`); signed
 commits of other people are reported as warnings, since the user cannot fix them.
 
+A target branch whose SHA differs is looked up with GitHub's compare API. When the source tip is an
+ancestor of it (a content pull request merged after the push), it is reported as ahead and its
+source commits are still checked; it passes only for branches given with `--allow-ahead`.
+
 Exit code: 0 when everything matches, 1 on a mismatch, 2 when the comparison could not run.
 """
 import argparse
@@ -64,10 +68,26 @@ def diff_refs(source, target, ignored_branches=()):
     return missing, different, extra
 
 
-def commit_heads(source, target):
-    """Commits to check, as (ref, sha): matching branches first, then commits of matching tags."""
+def split_ahead(different, statuses, allowed_branches=()):
+    """(different, ahead, allowed): branches ahead of the source are taken out of `different`.
+
+    `statuses` maps a ref to `(status, ahead_by)` from GitHub's compare API; `ahead` lists
+    `(ref, ahead_by)` and `allowed` the refs of those whose branch is in `allowed_branches`.
+    """
+    allowed_refs = {"refs/heads/" + name for name in allowed_branches}
+    ahead = [(name, statuses[name][1]) for name in different
+             if statuses.get(name, ("",))[0] == "ahead"]
+    ahead_refs = {name for name, _ in ahead}
+    return ([name for name in different if name not in ahead_refs], ahead,
+            sorted(name for name in ahead_refs if name in allowed_refs))
+
+
+def commit_heads(source, target, ahead=()):
+    """Commits to check, as (ref, sha): matching branches and branches ahead on the target first,
+    then commits of matching tags. For a branch ahead, the source tip is checked."""
+    ahead = set(ahead)
     heads = [(name, sha) for name, sha in sorted(source.items())
-             if name.startswith("refs/heads/") and target.get(name) == sha]
+             if name.startswith("refs/heads/") and (target.get(name) == sha or name in ahead)]
     for name, sha in sorted(source.items()):
         if not name.startswith("refs/tags/") or name.endswith("^{}") or target.get(name) != sha:
             continue
@@ -190,13 +210,30 @@ def github_verification(repo, target, heads):
     return seen
 
 
-def compare(repo, source, target, target_url=None, ignored_branches=(), own_emails=()):
+def compare_status(target, base, head):
+    """(status, ahead_by) of `head` against `base` on GitHub; ("diverged", 0) when GitHub lacks base."""
+    try:
+        text = run(["gh", "api", "repos/{}/compare/{}...{}".format(target, base, head),
+                    "--jq", "[.status, .ahead_by] | @tsv"])
+    except CompareError as error:
+        if "HTTP 404" in str(error) or "HTTP 422" in str(error):
+            return "diverged", 0
+        raise
+    status, _, ahead_by = text.strip().partition("\t")
+    return status, int(ahead_by or 0)
+
+
+def compare(repo, source, target, target_url=None, ignored_branches=(), own_emails=(),
+            allowed_ahead=()):
     target_url = target_url or "git@github.com:{}.git".format(target)
     source_refs, source_head = parse_ls_remote(run(["git", "ls-remote", "--symref", source], cwd=repo))
     target_refs, target_head = parse_ls_remote(run(["git", "ls-remote", "--symref", target_url], cwd=repo))
     missing, different, extra = diff_refs(source_refs, target_refs, ignored_branches)
+    statuses = {name: compare_status(target, source_refs[name], target_refs[name])
+                for name in different if name.startswith("refs/heads/")}
+    different, ahead, allowed = split_ahead(different, statuses, allowed_ahead)
 
-    heads = commit_heads(source_refs, target_refs)
+    heads = commit_heads(source_refs, target_refs, [name for name, _ in ahead])
     default_ref = "refs/heads/{}".format(source_head)
     heads.sort(key=lambda item: item[0] != default_ref)
     local = local_commits(repo, [sha for _, sha in heads]) if heads else {}
@@ -216,24 +253,31 @@ def compare(repo, source, target, target_url=None, ignored_branches=(), own_emai
         "tags": sum(1 for name in source_refs if name.startswith("refs/tags/") and not name.endswith("^{}")),
         "missing": missing,
         "different": different,
+        "ahead": [{"ref": name, "commits": count, "allowed": name in allowed} for name, count in ahead],
         "extra": extra,
         "default_branch": {"source": source_head, "target": target_head},
         "signatures": counts,
         "signature_problems": problems,
         "signature_warnings": warnings,
-        "ok": not (missing or different or extra or problems) and source_head == target_head,
+        "ok": (not (missing or different or extra or problems) and len(allowed) == len(ahead)
+               and source_head == target_head),
     }
 
 
 def render(result):
     lines = ["Repository: " + result["target"]]
-    refs_ok = not (result["missing"] or result["different"] or result["extra"])
+    ahead = result.get("ahead", [])
+    refs_ok = not (result["missing"] or result["different"] or result["extra"]
+                   or any(not item["allowed"] for item in ahead))
     lines.append("Refs: {} ({} branches, {} tags)".format("OK" if refs_ok else "MISMATCH",
                                                          result["branches"], result["tags"]))
     for label in ("missing", "different", "extra"):
         names = [name for name in result[label] if not name.endswith("^{}")]
         for name in names[:SHOWN_PER_PROBLEM]:
             lines.append("  {} on target: {}".format(label, name))
+    for item in ahead[:SHOWN_PER_PROBLEM]:
+        lines.append("  ahead on target: {} by {} commit(s) on top of the source{}".format(
+            item["ref"], item["commits"], " (allowed)" if item["allowed"] else ""))
     heads = result["default_branch"]
     lines.append("Default branch: {} -> {} {}".format(heads["source"], heads["target"],
                                                        "OK" if heads["source"] == heads["target"] else "MISMATCH"))
@@ -259,13 +303,17 @@ def main(argv=None):
     parser.add_argument("--target-url", help="target git URL (default: SSH URL of --target)")
     parser.add_argument("--ignore-branch", action="append", default=[],
                         help="target branch created by the migration itself (repeatable)")
+    parser.add_argument("--allow-ahead", action="append", default=[],
+                        help="branch that may be ahead of the source on the target, such as the base "
+                             "of a merged content pull request (repeatable)")
     parser.add_argument("--email", action="append", default=[],
                         help="the user's committer email (repeatable; default: git config user.email)")
     parser.add_argument("--json", action="store_true", help="print the result as JSON")
     args = parser.parse_args(argv)
     try:
         emails = args.email or [run(["git", "config", "--get", "user.email"], cwd=args.repo).strip()]
-        result = compare(args.repo, args.source, args.target, args.target_url, args.ignore_branch, emails)
+        result = compare(args.repo, args.source, args.target, args.target_url, args.ignore_branch, emails,
+                         args.allow_ahead)
     except CompareError as error:
         print("ERROR: {}".format(error), file=sys.stderr)
         return 2
