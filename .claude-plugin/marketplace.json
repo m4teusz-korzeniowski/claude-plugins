@@ -1,6 +1,6 @@
 {
   "name": "mk-tools",
-  "description": "Personal Claude Code plugins that work in any repository: git workflow skills for an agent and guard hooks for its git work",
+  "description": "Personal Claude Code plugins that work in any repository: git workflow skills for an agent",
   "owner": {
     "name": "Mateusz Korzeniowski"
   },
@@ -8,12 +8,7 @@
     {
       "name": "git",
       "source": "./plugins/git",
-      "description": "Git workflow skills for any repository, used by the agent on its own: start a task branch, split the work into tested commits, open a GitLab merge request or GitHub pull request and drive CI to green, address review comments"
-    },
-    {
-      "name": "git-guard",
-      "source": "./plugins/git-guard",
-      "description": "PreToolUse hooks that keep an agent's git work safe in any repository: no AI attribution, no skipped hooks or signing, no pushes to protected branches or force pushes, no secrets"
+      "description": "Git workflow skills for any repository, used by the agent on its own: split the work into tested commits, open a GitLab merge request or GitHub pull request and drive CI to green, address review comments"
     }
   ]
 }

@@ -14,9 +14,9 @@ conventions at run time rather than hardcoding a project's names, tools or forma
 - `.claude-plugin/marketplace.json` lists every plugin in `plugins/`.
 - `plugins/<name>/.claude-plugin/plugin.json` is the manifest; skills live in
   `plugins/<name>/skills/<skill>/SKILL.md`, hooks in `plugins/<name>/hooks/hooks.json`.
-- Hook scripts are Python 3.8+ (standard library only) started through `scripts/run.sh`, because
-  they must run on Linux, WSL and Windows (Git Bash).
-- `tests/` holds unittest tests for the hook scripts and the layout checks.
+- Hook scripts, if a plugin needs any, are Python 3.8+ (standard library only) and must run on
+  Linux: the plugins are used from sessions in Linux and WSL.
+- `tests/` holds the layout checks and unittest tests for any hook scripts.
 
 ## Conventions
 

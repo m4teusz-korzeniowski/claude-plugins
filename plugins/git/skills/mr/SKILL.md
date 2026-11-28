@@ -26,7 +26,7 @@ If none is available, push the branch and give the user the link that `git push`
 
 - The current branch is a task branch: not long-lived (`main`, `master`, `develop`, `release/*`) and
   not agent-generated (a tool prefix such as `claude/` or `wip/` with a random name, or a random
-  suffix). Otherwise run git:new-task first.
+  suffix). Otherwise create or rename the task branch as git:commit step 1 describes.
 - The work is committed: if `git status --porcelain` shows changes that belong to the task, run
   git:commit first.
 - The base branch: `develop` when `origin/develop` exists, otherwise the default branch.

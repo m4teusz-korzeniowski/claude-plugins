@@ -28,10 +28,14 @@ Run `git rev-parse --show-toplevel` and `git branch --show-current`.
 
 - On a long-lived branch (`main`, `master`, `develop`, `release/*`), commit there only if the user
   asked for it or the repository clearly works that way (recent history is direct commits rather
-  than merges). Otherwise run the git:new-task skill first, which moves the changes to a task branch.
+  than merges). Otherwise move the changes to a task branch first:
+  `git switch -c <name> origin/<base> --no-track` (uncommitted changes come along), where `<base>`
+  is `develop` when `origin/develop` exists, otherwise the default branch.
 - If the current branch is agent-generated (a tool prefix such as `claude/` or `wip/` with a random
-  name, or a random suffix such as `-9579ae`) and has no upstream yet, rename it with git:new-task's
-  naming rules before committing. Never rename a branch that has already been pushed.
+  name, or a random suffix such as `-9579ae`) and has no upstream yet, rename it with
+  `git branch -m <name>` before committing. Never rename a branch that has already been pushed.
+- Name task branches after the task, following the repository's convention (look at
+  `git branch -a --sort=-committerdate | head -20` and its CLAUDE.md); without one, use kebab-case.
 
 ## 2. Review the changes
 
