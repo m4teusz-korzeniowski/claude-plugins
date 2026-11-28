@@ -1,6 +1,6 @@
 {
   "name": "git",
-  "description": "Git workflow skills for any repository, used by the agent on its own: split the work into tested commits, open a GitLab merge request or GitHub pull request and drive CI to green, address review comments",
+  "description": "Git workflow skills for any repository, used by the agent on its own: split the finished work into tested commits on a task branch",
   "author": {
     "name": "Mateusz Korzeniowski"
   },

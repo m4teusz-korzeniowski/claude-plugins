@@ -18,7 +18,7 @@ Extra instructions from the user (may be empty): $ARGUMENTS
   and the rest of the user's git setup must apply exactly as when they commit by hand.
 - No `Co-Authored-By` or any other attribution trailer, and no mention of AI tools, in commit
   messages.
-- Don't push: git:mr does that.
+- Don't push unless the user asked for it.
 - If a commit fails because of signing, stop and report the error; the user has to fix their setup.
   If a git hook rejects the commit, fix what it reports and try again; never work around the hook.
 
