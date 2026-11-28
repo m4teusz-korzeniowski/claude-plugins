@@ -1,14 +1,15 @@
 # claude-plugins
 
 Personal [Claude Code](https://code.claude.com) plugin marketplace `mk-tools`. It holds only what is
-useful in any repository: git workflow skills the agent picks up on its own and a GitLab to GitHub
-migration. Anything specific to one project belongs in that project's `.claude/` or CLAUDE.md.
+useful in any repository: git workflow skills the agent picks up on its own, GitHub branch
+protection and a GitLab to GitHub migration. Anything specific to one project belongs in that project's `.claude/` or CLAUDE.md.
 
 ## Usage
 
 ```bash
 claude plugin marketplace add git@github.com:m4teusz-korzeniowski/claude-plugins.git
 claude plugin install git@mk-tools --scope user
+claude plugin install github@mk-tools --scope user
 claude plugin install gitlab-to-github@mk-tools --scope user
 ```
 
@@ -42,6 +43,16 @@ assuming any.
 | Skill | Command | What it does |
 |---|---|---|
 | `commit` | `/git:commit [instructions]` | Run the relevant tests, fix failures, split the changes into sensible commits that follow the repository's convention, on a task branch |
+
+### `github` - repository settings
+
+| Part | How it starts | What it does |
+|---|---|---|
+| `protect-branches` skill | "protect main and release branches", `/github:protect-branches [branches or patterns]` | One branch ruleset for the named branches (or suggested ones): no deletion, no force push, changes only through pull requests, the checks that ran on recent pull requests and signed commits when the history is signed; shown as JSON and applied only after approval |
+| `rulesets.py` | run by the skill | `inspect` reads the repository, its rulesets, checks and signatures; `plan` merges the baseline into an existing ruleset, only adding rules, branches and checks; `apply` sends the approved plan |
+
+The `update` rule is never added (it also blocks merging pull requests), and pull requests need no
+approvals unless asked for, since nobody can approve their own. Needs `gh`, logged in.
 
 ### `gitlab-to-github` - repository migration
 
