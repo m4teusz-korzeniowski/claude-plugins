@@ -1,6 +1,6 @@
 {
   "name": "mk-tools",
-  "description": "Personal Claude Code plugins that work in any repository: git workflow skills for an agent, GitHub branch protection and a GitLab to GitHub migration",
+  "description": "Personal Claude Code plugins that work in any repository: git workflow skills for an agent, GitHub project setup and branch protection, and a GitLab to GitHub migration",
   "owner": {
     "name": "Mateusz Korzeniowski"
   },
@@ -13,7 +13,7 @@
     {
       "name": "github",
       "source": "./plugins/github",
-      "description": "GitHub repository settings from the agent: protect long-lived branches with one ruleset (no deletion or force push, pull requests only, required checks, signed commits), shown as JSON before anything changes"
+      "description": "GitHub from the agent: weigh a new project idea, recommend one repository, several or an organization, talk it through and create the chosen repositories with a README recording the decision; protect long-lived branches with one ruleset (no deletion or force push, pull requests only, required checks, signed commits); nothing changes before approval"
     },
     {
       "name": "gitlab-to-github",

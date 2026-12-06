@@ -1,6 +1,6 @@
 {
   "name": "github",
-  "description": "GitHub repository settings from the agent: protect long-lived branches with one ruleset (no deletion or force push, pull requests only, required checks, signed commits), shown as JSON before anything changes",
+  "description": "GitHub from the agent: weigh a new project idea, recommend one repository, several or an organization, talk it through and create the chosen repositories with a README recording the decision; protect long-lived branches with one ruleset (no deletion or force push, pull requests only, required checks, signed commits); nothing changes before approval",
   "author": {
     "name": "Mateusz Korzeniowski"
   },
