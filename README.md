@@ -1,8 +1,8 @@
 # claude-plugins
 
 Personal [Claude Code](https://code.claude.com) plugin marketplace `mk-tools`. It holds only what is
-useful in any repository: git workflow skills the agent picks up on its own, GitHub branch
-protection and a GitLab to GitHub migration. Anything specific to one project belongs in that project's `.claude/` or CLAUDE.md.
+useful in any repository: git workflow skills the agent picks up on its own, GitHub project setup
+and branch protection, and a GitLab to GitHub migration. Anything specific to one project belongs in that project's `.claude/` or CLAUDE.md.
 
 ## Usage
 
@@ -44,15 +44,18 @@ assuming any.
 |---|---|---|
 | `commit` | `/git:commit [instructions]` | Run the relevant tests, fix failures, split the changes into sensible commits that follow the repository's convention, on a task branch |
 
-### `github` - repository settings
+### `github` - projects and repository settings
 
 | Part | How it starts | What it does |
 |---|---|---|
+| `new-project` skill | "I have an idea for ...", "does this plan make sense?", "one repository or two?", `/github:new-project [idea]` | Weighs the idea and how the user pictures it against plain criteria: one repository by default, several or an organization only for a named reason, or a part of an existing repository. Recommends a layout and talks it through; once the user decides and approves the plan, creates the repositories (private unless told otherwise), each with a README as its first commit that records what it holds and why. Stack, code and CI are left to work in the new repositories; an organization is created by the user on github.com, since the API can't |
+| `projects.py` | run by `new-project` | `inspect` reads the account, its organizations and whether owner and repository names are free; `plan` validates the plan file and its READMEs and shows each request; `apply` creates the missing repositories and commits their READMEs, leaving any repository with commits as it is |
 | `protect-branches` skill | "protect main and release branches", `/github:protect-branches [branches or patterns]` | One branch ruleset for the named branches (or suggested ones): no deletion, no force push, changes only through pull requests, the checks that ran on recent pull requests and signed commits when the history is signed; shown as JSON and applied only after approval |
-| `rulesets.py` | run by the skill | `inspect` reads the repository, its rulesets, checks and signatures; `plan` merges the baseline into an existing ruleset, only adding rules, branches and checks; `apply` sends the approved plan |
+| `rulesets.py` | run by `protect-branches` | `inspect` reads the repository, its rulesets, checks and signatures; `plan` merges the baseline into an existing ruleset, only adding rules, branches and checks; `apply` sends the approved plan |
 
-The `update` rule is never added (it also blocks merging pull requests), and pull requests need no
-approvals unless asked for, since nobody can approve their own. Needs `gh`, logged in.
+In rulesets, the `update` rule is never added (it also blocks merging pull requests), and pull requests need no
+approvals unless asked for, since nobody can approve their own. Both skills need `gh`, logged in
+(`new-project` also with the `read:org` scope, which `gh` has by default).
 
 ### `gitlab-to-github` - repository migration
 
